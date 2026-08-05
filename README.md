@@ -6,4 +6,4 @@ A small Android app for scheduling measurements.
 
 ## Recommended download
 
-[Download the latest EDiTH.apk](https://github.com/MariusMangold/EDiTH/releases/latest/download/EDiTH.apk)
+[Download EDiTH.apk](https://github.com/MariusMangold/EDiTH/raw/refs/heads/main/EDiTH.apk)
