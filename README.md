@@ -4,6 +4,13 @@ A small native Android app for scheduling sequential measurements.
 
 **EDiTH** — **Edelgaslabor DIgitale Timing Hilfe**.
 
+## Recommended download
+
+[Download the latest EDiTH.apk](https://github.com/MariusMangold/EDiTH/releases/latest/download/EDiTH.apk)
+
+The APK supports Android 8.0 and newer. Android may ask for permission to
+install an app from your browser or file manager.
+
 ## Features
 
 - `Small cal`: 4 h 45 min
@@ -18,12 +25,15 @@ A small native Android app for scheduling sequential measurements.
 - Planned Turbo times are blue, while manually changed Turbo times are orange
 - `Open` is shown and editable only for a `Sample`; cal entries show `—`
 - Tap a Sample `Open` time to enter the actual time and recalculate all later entries
+- Tap any `End time` to enter the actual end and recalculate all later entries
 - Reset an actual Open time from the three-dot menu
+- Reset an actual End time from the three-dot menu
 - Start with the current device time or a manually selected start time
 - An empty queue always defaults back to the current device time
 - Every time picker includes a `Now` button for applying the current device time
 - Reorder or remove individual entries from the three-dot menu
-- Persistent queue, start time, and changed Turbo/Open times
+- Persistent queue, start time, and changed Turbo/Open/End times
+- Start-time controls lock after the first actual event is entered
 - Share complete plans as versioned `.edith` files through the Android share sheet
 - Load `.edith` files from the file picker; existing plans are replaced only after confirmation
 - Open shared `.edith` files directly with EDiTH and choose EDiTH as the default app
@@ -34,6 +44,7 @@ A small native Android app for scheduling sequential measurements.
 - The E inside EDiTH changes color live; launcher-icon changes are deferred
   while EDiTH is open and applied after the last EDiTH screen is closed
 - Settings screen for changing all three measurement durations
+- Optional `+1`, `+2`, ... day offsets instead of calendar dates
 - Correct day rollover and device time-zone handling
 
 ## Build in VS Code on Windows
@@ -75,7 +86,7 @@ Alternatively, press **Ctrl+Shift+B** and select the prepared build task.
 The generated APK is located at:
 
 ```text
-app\build\outputs\apk\debug\app-debug.apk
+app\build\outputs\apk\debug\EDiTH.apk
 ```
 
 If Gradle reports `SDK location not found`, create `local.properties` in the
@@ -95,7 +106,7 @@ You can also install the built APK directly:
 
 ```powershell
 & "$env:ANDROID_HOME\platform-tools\adb.exe" install -r `
-  ".\app\build\outputs\apk\debug\app-debug.apk"
+  ".\app\build\outputs\apk\debug\EDiTH.apk"
 ```
 
 ## Build in Android Studio
