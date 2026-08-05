@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="ink">#16202A</color>
+    <color name="muted">#65737E</color>
+    <color name="paper">#F4F7F6</color>
+    <color name="surface">#FFFFFF</color>
+    <color name="teal">#087F72</color>
+    <color name="teal_dark">#075E55</color>
+    <color name="teal_soft">#DDF2EE</color>
+    <color name="amber">#C66A10</color>
+    <color name="line">#DCE4E2</color>
+    <color name="danger">#A33A32</color>
+</resources>
