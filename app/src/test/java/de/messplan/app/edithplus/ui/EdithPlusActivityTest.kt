@@ -1,6 +1,9 @@
 package de.messplan.app.edithplus.ui
 
+import android.app.Activity
+import android.content.Intent
 import android.graphics.Bitmap
+import android.net.Uri
 import android.os.Looper
 import android.view.View
 import android.view.ViewGroup
@@ -9,12 +12,15 @@ import android.widget.EditText
 import android.widget.ListView
 import android.widget.RadioButton
 import android.widget.TextView
+import androidx.exifinterface.media.ExifInterface
 import de.messplan.app.edithplus.AppFiles
 import de.messplan.app.edithplus.EdithPlusActivity
 import de.messplan.app.edithplus.recognition.PhotoMatch
 import de.messplan.app.edithplus.recognition.PhotoRecognizer
 import de.messplan.app.edithplus.engine.HistoricalAssessment
 import de.messplan.app.edithplus.engine.HistoricalEstimator
+import de.messplan.app.edithplus.engine.MilestoneState
+import de.messplan.app.edithplus.engine.RunMilestone
 import de.messplan.app.edithplus.engine.SplitGas
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -34,7 +40,13 @@ import org.robolectric.annotation.Implements
 import org.robolectric.annotation.LooperMode
 import org.robolectric.shadows.ShadowChoreographer
 import org.robolectric.shadows.ShadowSystemClock
+import java.io.File
 import java.time.Duration
+import java.time.Instant
+import java.time.ZoneId
+import java.time.ZonedDateTime
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import kotlin.coroutines.Continuation
 
 @RunWith(RobolectricTestRunner::class)
@@ -71,12 +83,16 @@ class EdithPlusActivityTest {
         assertText("Choose an instruction")
         assertEquals("336", onlyView<EditText>().text.toString())
         selectOnlyRow(336)
+        val observed = observationNow()
         click("Estimate from this line")
 
         awaitText("Until cal5small.s54 finishes")
         val expected = assessmentAt("cal5small.s54", 336)
         assertNotNull("The photographed calibration should have historical coverage", expected.estimate)
         assertDisplayedAssessment(expected)
+        assertMilestones(expected, observed)
+        assertText("Already reached")
+        assertText("In 50 min")
         assertHistoricalOnly()
         assertText("Waiting for cryostat 2 (setpoint 140).")
     }
@@ -146,7 +162,61 @@ class EdithPlusActivityTest {
         val expected = assessmentAt("cal5small.s54", 336)
         assertNotNull("The photographed calibration should have historical coverage", expected.estimate)
         assertDisplayedAssessment(expected)
+        assertMilestones(expected, null)
+        assertText("Already reached")
+        assertText("In 50 min")
+        assertText("Clock time unavailable")
         assertNull(findText("Expect split in …"))
+    }
+
+    @Test
+    @Config(shadows = [ExampleRecognizer::class])
+    fun photoMilestoneClockUsesOriginalCaptureTimeAcrossMidnightAndLineChanges() {
+        val script = "cal5small.s54"
+        val captured = ZonedDateTime.of(2026, 12, 3, 23, 45, 0, 0, ZoneId.systemDefault())
+        val photo = File.createTempFile("edithplus-clock-", ".jpg", activity.cacheDir)
+        try {
+            activity.assets.open("example.jpg").use { input ->
+                photo.outputStream().use { output -> input.copyTo(output) }
+            }
+            ExifInterface(photo).apply {
+                setAttribute(ExifInterface.TAG_DATETIME_ORIGINAL,
+                    captured.format(DateTimeFormatter.ofPattern("yyyy:MM:dd HH:mm:ss", Locale.ROOT)))
+                setAttribute(ExifInterface.TAG_OFFSET_TIME_ORIGINAL,
+                    captured.format(DateTimeFormatter.ofPattern("xxx", Locale.ROOT)))
+                saveAttributes()
+            }
+            ExampleRecognizer.matches = listOf(PhotoMatch(script, 336, 1.0, true))
+            click("Open photo")
+            val shadow = shadowOf(activity)
+            val picker = requireNotNull(shadow.nextStartedActivityForResult)
+            shadow.receiveResult(picker.intent, Activity.RESULT_OK, Intent().setData(Uri.fromFile(photo)))
+
+            awaitText("$script · line 336")
+            val captureLabel = texts().single { it.startsWith("Photo taken ") }
+            assertMilestones(assessmentAt(script, 336), captured)
+            assertTrue(texts().any { it.startsWith(captured.plusDays(1).format(
+                DateTimeFormatter.ofPattern("d MMM yyyy, ", Locale.getDefault()),
+            )) })
+
+            ShadowSystemClock.advanceBy(Duration.ofMinutes(30))
+            pickResultLine(9)
+            awaitText("$script · line 9")
+            assertText(captureLabel)
+            assertMilestones(assessmentAt(script, 9), captured)
+
+            // Line 427 is the blank immediately before the turbo marker on line 428.
+            pickResultLine(427)
+            awaitText("$script · line 427")
+            val labels = texts()
+            val turbo = labels.indexOf("Turbo switch possible")
+            assertTrue(turbo >= 0)
+            assertEquals("Now", labels[turbo + 1])
+            assertEquals("23:45", labels[turbo + 2])
+            assertText(captureLabel)
+        } finally {
+            photo.delete()
+        }
     }
 
     @Test
@@ -154,9 +224,10 @@ class EdithPlusActivityTest {
         val script = "sample-water.s54"
         val overrides = mapOf(SplitGas.HELIUM to 2, SplitGas.NEON to 3)
         val defaults = assessmentAt(script, 9)
-        showEstimate(script, 9)
+        val observed = showEstimate(script, 9)
         assertHistoricalOnly()
         assertDisplayedAssessment(defaults)
+        assertMilestones(defaults, observed)
         val baseline = texts()
         assertTrue(baseline.any { it.startsWith("Helium ·") })
         assertTrue(baseline.any { it.startsWith("Neon ·") })
@@ -168,12 +239,12 @@ class EdithPlusActivityTest {
         awaitText("Helium · 2 splits")
         assertText("Neon · 3 splits")
         assertEquals(2, texts().count { it.startsWith("Potential delay for this gas ") })
-        assertDisplayedAssessment(assessmentAt(script, 9, overrides))
+        val changed = assessmentAt(script, 9, overrides)
+        assertDisplayedAssessment(changed)
+        assertMilestones(changed, observed)
         assertHistoricalOnly()
 
-        val picker = onlyView<ListView>()
-        val next = 9  // Adapter index of source line 10
-        assertTrue(picker.performItemClick(picker.adapter.getView(next, null, picker), next, picker.getItemIdAtPosition(next)))
+        pickResultLine(10)
         awaitText("sample-water.s54 · line 10")
         assertText("Helium · 2 splits")
         assertText("Neon · 3 splits")
@@ -237,10 +308,12 @@ class EdithPlusActivityTest {
         assertNull(findText("Expect split in …"))
     }
 
-    private fun showEstimate(file: String, line: Int) {
+    private fun showEstimate(file: String, line: Int): ZonedDateTime {
         selectLine(file, line)
+        val observed = observationNow()
         click("Estimate from this line")
         awaitText("Until $file finishes")
+        return observed
     }
 
     private fun showCalibrationEstimate() = showEstimate("cal5small.s54", 336)
@@ -260,8 +333,44 @@ class EdithPlusActivityTest {
         val upper = roundedTime(estimate.upperSeconds)
         val label = if (estimate.sampleCount == 1) "Estimated range" else "Historical range"
         assertText(if (lower == upper) "$label around $lower" else "$label $lower to $upper")
-        val unit = if (estimate.sampleCount == 1) "run" else "runs"
-        assertText("Based on ${estimate.sampleCount} historical $unit")
+    }
+
+    private fun assertMilestones(expected: HistoricalAssessment, observation: ZonedDateTime?) {
+        val displayed = texts()
+        for (milestone in expected.milestones) {
+            val label = when (milestone.milestone) {
+                RunMilestone.KF_TRAPPED -> "Gas trapped to KF"
+                RunMilestone.TURBO_SWITCH -> "Turbo switch possible"
+            }
+            val index = displayed.indexOf(label)
+            assertTrue("Missing milestone '$label' in $displayed", index >= 0)
+            when (milestone.state) {
+                MilestoneState.REACHED -> assertEquals("Already reached", displayed[index + 1])
+                MilestoneState.LIKELY_REACHED -> assertEquals("Likely reached", displayed[index + 1])
+                MilestoneState.UNAVAILABLE -> assertEquals("Timing unavailable", displayed[index + 1])
+                MilestoneState.UPCOMING -> {
+                    val seconds = requireNotNull(milestone.seconds)
+                    assertEquals(if (seconds == 0L) "Now" else "In ${roundedTime(seconds)}", displayed[index + 1])
+                    val clock = if (observation == null) {
+                        "Clock time unavailable"
+                    } else {
+                        val target = observation.plusSeconds(seconds)
+                        val pattern = if (target.toLocalDate() == observation.toLocalDate()) "HH:mm" else "d MMM yyyy, HH:mm"
+                        target.format(DateTimeFormatter.ofPattern(pattern, Locale.getDefault()))
+                    }
+                    assertEquals("Clock time should immediately follow the milestone duration", clock, displayed[index + 2])
+                }
+            }
+        }
+    }
+
+    private fun observationNow(): ZonedDateTime =
+        Instant.ofEpochMilli(ShadowSystemClock.currentTimeMillis()).atZone(ZoneId.systemDefault())
+
+    private fun pickResultLine(line: Int) {
+        val picker = onlyView<ListView>()
+        val index = line - 1
+        assertTrue(picker.performItemClick(picker.adapter.getView(index, null, picker), index, picker.getItemIdAtPosition(index)))
     }
 
     private fun roundedTime(seconds: Long): String {
@@ -280,7 +389,10 @@ class EdithPlusActivityTest {
         assertNull(findText("TIMING DETAILS"))
         assertNull(findText("AT LEAST"))
         assertNull(findText("52 min 26 s"))
-        assertTrue(texts().none { it.startsWith("Earliest ") || it.startsWith("Future fixed waits ") })
+        assertTrue(texts().none {
+            it.startsWith("Earliest ") || it.startsWith("Future fixed waits ") ||
+                it.startsWith("Based on ") || it.startsWith("Typical completion around ")
+        })
     }
 
     private fun selectCalibrationLine() = selectLine("cal5small.s54", 336)

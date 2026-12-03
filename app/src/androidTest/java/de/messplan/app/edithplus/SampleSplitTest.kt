@@ -18,6 +18,8 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import de.messplan.app.edithplus.engine.HistoricalAssessment
 import de.messplan.app.edithplus.engine.HistoricalEstimator
+import de.messplan.app.edithplus.engine.MilestoneState
+import de.messplan.app.edithplus.engine.RunMilestone
 import de.messplan.app.edithplus.engine.SplitGas
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -34,8 +36,10 @@ class SampleSplitTest {
     @Test
     fun resultPickerCentersTheActiveLineAndChangesTheHistoricalEstimate() {
         val script = "cal5small.s54"
-        val scannedHistory = expectedHistoryLabels(assessmentAt(script, 336))
-        val earlierHistory = expectedHistoryLabels(assessmentAt(script, 9))
+        val scannedAssessment = assessmentAt(script, 336)
+        val earlierAssessment = assessmentAt(script, 9)
+        val scannedHistory = expectedHistoryLabels(scannedAssessment)
+        val earlierHistory = expectedHistoryLabels(earlierAssessment)
         assertTrue("The distant line should change the ETA", scannedHistory.first() != earlierHistory.first())
         ActivityScenario.launch(EdithPlusActivity::class.java).use { screen ->
             screen.awaitLabels("110 scripts on this device")
@@ -47,6 +51,8 @@ class SampleSplitTest {
             assertTrue("The result identifies the active instruction", "$script · line 336" in initial)
             assertContainsHistory(initial, scannedHistory)
             assertHistoricalOnly(initial)
+            assertMilestones(initial, scannedAssessment, hasClock = true)
+            assertTrue("The logged turbo milestone is about 50 min away", "In 50 min" in initial)
 
             var firstBeforeSwipe = -1
             var swipeStart = Point()
@@ -70,6 +76,7 @@ class SampleSplitTest {
             screen.awaitEarlierInstruction(firstBeforeSwipe)
             val afterSwipe = screen.awaitLabels("$script · line 336")
             assertContainsHistory(afterSwipe, scannedHistory)
+            assertMilestones(afterSwipe, scannedAssessment, hasClock = true)
 
             screen.onActivity { activity ->
                 val list = requireNotNull(activity.instructionPicker())
@@ -96,9 +103,25 @@ class SampleSplitTest {
             assertContainsHistory(adjusted, earlierHistory)
             assertTrue("Timing details are absent from the estimate", "TIMING DETAILS" !in adjusted)
             assertHistoricalOnly(adjusted)
+            assertMilestones(adjusted, earlierAssessment, hasClock = true)
             screen.withInstructionRow(9) { _, row ->
                 assertTrue(row.contentDescription?.startsWith("Active line 9,") == true)
             }
+        }
+    }
+
+    @Test
+    fun examplePhotoShowsMilestoneDurationWithoutInventingAClockTime() {
+        val assessment = assessmentAt("cal5small.s54", 336)
+        ActivityScenario.launch(EdithPlusActivity::class.java).use { screen ->
+            screen.awaitLabels("110 scripts on this device")
+            screen.click("Try example photo")
+            val labels = screen.awaitLabels("cal5small.s54 · line 336")
+            assertHistoricalOnly(labels)
+            assertTrue("Example photo · capture time unavailable" in labels)
+            assertTrue("Gas trapped to KF" in labels && "Already reached" in labels)
+            assertTrue("Turbo switch possible" in labels && "In 50 min" in labels)
+            assertMilestones(labels, assessment, hasClock = false)
         }
     }
 
@@ -115,7 +138,8 @@ class SampleSplitTest {
         val overrideLabels = overrides.map { (gas, count) ->
             "${gas.label} · $count ${if (count == 1) "split" else "splits"}"
         }
-        val expectedAdjusted = expectedHistoryLabels(assessmentAt(script, 9, overrides))
+        val adjustedAssessment = assessmentAt(script, 9, overrides)
+        val expectedAdjusted = expectedHistoryLabels(adjustedAssessment)
         assertTrue("The supported overrides should change the historical ETA", expectedBaseline.first() != expectedAdjusted.first())
         ActivityScenario.launch(EdithPlusActivity::class.java).use { screen ->
             screen.awaitLabels("110 scripts on this device")
@@ -127,6 +151,7 @@ class SampleSplitTest {
             val baseline = screen.awaitLabels(splitButton)
             assertContainsHistory(baseline, expectedBaseline)
             assertHistoricalOnly(baseline)
+            assertMilestones(baseline, baselineAssessment, hasClock = true)
 
             screen.click(splitButton)
             overrideLabels.forEach { screen.click(it) }
@@ -134,6 +159,7 @@ class SampleSplitTest {
             val adjusted = screen.awaitLabels(splitButton)
             assertContainsHistory(adjusted, expectedAdjusted)
             assertHistoricalOnly(adjusted)
+            assertMilestones(adjusted, adjustedAssessment, hasClock = true)
             assertTrue("Expected both split counts after applying: $adjusted", adjusted.containsAll(overrideLabels))
 
             screen.click(splitButton)
@@ -141,6 +167,7 @@ class SampleSplitTest {
             val restored = screen.awaitLabels(splitButton)
             assertHistoricalOnly(restored)
             assertContainsHistory(restored, expectedBaseline)
+            assertMilestones(restored, baselineAssessment, hasClock = true)
             assertEquals(baseline.filter { it.endsWith("by default") }, restored.filter { it.endsWith("by default") })
         }
     }
@@ -153,12 +180,37 @@ class SampleSplitTest {
         val lower = roundedTime(estimate.lowerSeconds)
         val upper = roundedTime(estimate.upperSeconds)
         val label = if (estimate.sampleCount == 1) "Estimated range" else "Historical range"
-        val unit = if (estimate.sampleCount == 1) "run" else "runs"
         return listOf(
             if (estimate.typicalSeconds < 30) "Under 1 min" else "About ${roundedTime(estimate.typicalSeconds)}",
             if (lower == upper) "$label around $lower" else "$label $lower to $upper",
-            "Based on ${estimate.sampleCount} historical $unit",
         )
+    }
+
+    private fun assertMilestones(labels: List<String>, assessment: HistoricalAssessment, hasClock: Boolean) {
+        for (milestone in assessment.milestones) {
+            val label = when (milestone.milestone) {
+                RunMilestone.KF_TRAPPED -> "Gas trapped to KF"
+                RunMilestone.TURBO_SWITCH -> "Turbo switch possible"
+            }
+            val index = labels.indexOf(label)
+            assertTrue("Missing milestone '$label' in $labels", index >= 0)
+            when (milestone.state) {
+                MilestoneState.REACHED -> assertEquals("Already reached", labels[index + 1])
+                MilestoneState.LIKELY_REACHED -> assertEquals("Likely reached", labels[index + 1])
+                MilestoneState.UNAVAILABLE -> assertEquals("Timing unavailable", labels[index + 1])
+                MilestoneState.UPCOMING -> {
+                    val seconds = requireNotNull(milestone.seconds)
+                    assertEquals(if (seconds == 0L) "Now" else "In ${roundedTime(seconds)}", labels[index + 1])
+                    val clock = labels[index + 2]
+                    if (hasClock) {
+                        assertTrue("Expected a minute-precision clock directly below '$label': $clock",
+                            Regex("(?:.+, )?\\d{2}:\\d{2}").matches(clock))
+                    } else {
+                        assertEquals("Clock time unavailable", clock)
+                    }
+                }
+            }
+        }
     }
 
     private fun roundedTime(seconds: Long): String {
@@ -179,7 +231,8 @@ class SampleSplitTest {
     private fun assertHistoricalOnly(labels: List<String>) {
         assertTrue("The historical estimate should be shown: $labels", "HISTORICAL ESTIMATE" in labels)
         assertTrue("The result should show one estimate: $labels", labels.none {
-            it == "AT LEAST" || it.startsWith("Earliest ") || it.startsWith("Future fixed waits ")
+            it == "AT LEAST" || it.startsWith("Earliest ") || it.startsWith("Future fixed waits ") ||
+                it.startsWith("Based on ") || it.startsWith("Typical completion around ")
         })
     }
 

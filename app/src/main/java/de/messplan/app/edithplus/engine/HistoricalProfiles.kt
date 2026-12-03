@@ -32,6 +32,7 @@ data class HistoricalAssessment(
     val estimate: HistoricalEstimate?,
     val splits: List<SplitOption>,
     val note: String?,
+    val milestones: List<MilestoneEstimate> = emptyList(),
 )
 
 /** Aggregated historical data. Source logs and individual run identifiers stay off-device. */
@@ -41,9 +42,10 @@ class HistoricalProfiles private constructor(
     internal val splitTimes: Map<GasStage, Map<Int, TimeRange>>,
     internal val cycles: Map<SplitGas, TimeRange>,
     internal val overlap: Map<GasStage, TimeRange>,
+    internal val milestones: Map<MilestoneLocation, RecordedMilestone>,
 ) {
     companion object {
-        val EMPTY = HistoricalProfiles(null, emptyMap(), emptyMap(), emptyMap(), emptyMap())
+        val EMPTY = HistoricalProfiles(null, emptyMap(), emptyMap(), emptyMap(), emptyMap(), emptyMap())
 
         /** Read the versioned UTF-8 TSV emitted by the desktop profile builder. */
         fun read(reader: Reader): HistoricalProfiles {
@@ -56,6 +58,7 @@ class HistoricalProfiles private constructor(
             val splits = mutableMapOf<GasStage, MutableMap<Int, TimeRange>>()
             val cycles = mutableMapOf<SplitGas, TimeRange>()
             val overlap = mutableMapOf<GasStage, TimeRange>()
+            val milestones = mutableMapOf<MilestoneLocation, RecordedMilestone>()
             var line = 1
             while (rows.hasNext()) {
                 val value = rows.next()
@@ -70,16 +73,17 @@ class HistoricalProfiles private constructor(
                         }
                         "P" -> {
                             require(parts.size in 10..11)
-                            val root = profileFile(parts[1])
-                            val observed = profileFile(parts[2])
-                            val launch = dimension(parts[3])
-                            val position = dimension(parts[4], minimum = 1)
-                            val occurrence = dimension(parts[5])
-                            require(launch > 0 || root == observed)
-                            val key = HistoryLocation(root, observed, launch, position, occurrence)
+                            val key = location(parts)
                             val basis = parts.getOrElse(10) { "direct" }
                             require(basis in setOf("direct", "calibration-family", "equivalent-suffix"))
                             require(remaining.put(key, range(parts, 6).copy(basis = basis)) == null)
+                        }
+                        "M" -> {
+                            require(parts.size == 9)
+                            val milestone = requireNotNull(RunMilestone.entries.firstOrNull { it.key == parts[6] })
+                            val key = MilestoneLocation(location(parts), milestone)
+                            val record = RecordedMilestone(dimension(parts[7], minimum = 1), parts[8].toLong())
+                            require(milestones.put(key, record) == null)
                         }
                         "S" -> {
                             require(parts.size == 8)
@@ -105,7 +109,7 @@ class HistoricalProfiles private constructor(
                 }
             }
             require(fingerprint != null) { "Timing profiles have no script fingerprint." }
-            return HistoricalProfiles(fingerprint, remaining, splits, cycles, overlap)
+            return HistoricalProfiles(fingerprint, remaining, splits, cycles, overlap, milestones)
         }
 
         /** Changes to executable content or its physical source line numbers invalidate the profiles. */
@@ -133,6 +137,14 @@ class HistoricalProfiles private constructor(
             return text
         }
 
+        private fun location(parts: List<String>): HistoryLocation {
+            val root = profileFile(parts[1])
+            val observed = profileFile(parts[2])
+            val launch = dimension(parts[3])
+            require(launch > 0 || root == observed)
+            return HistoryLocation(root, observed, launch, dimension(parts[4], minimum = 1), dimension(parts[5]))
+        }
+
         private fun range(parts: List<String>, index: Int): TimeRange {
             val typical = parts[index].toLong()
             val low = parts[index + 1].toLong()
@@ -156,6 +168,10 @@ internal data class HistoryLocation(
 )
 
 internal data class GasStage(val root: String, val gas: SplitGas)
+
+internal data class MilestoneLocation(val observation: HistoryLocation, val milestone: RunMilestone)
+
+internal data class RecordedMilestone(val markerLine: Int, val signedSeconds: Long)
 
 internal data class TimeRange(
     val typical: Long,

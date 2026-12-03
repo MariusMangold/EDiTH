@@ -15,7 +15,7 @@ import re
 
 from historical_inputs import (
     Command, Event, associate_measurements, assay_exports, catalog_digest, expand, plot_modification_audit,
-    read_log, read_scripts,
+    read_export, read_log, read_scripts,
 )
 
 
@@ -24,6 +24,7 @@ CALIBRATION = re.compile(r"cal\d+(?:small|big)\.s54\Z")
 TIMESTAMP_PAD = 2
 VALIDATION_FRACTION = 0.20
 SIGNATURES = {"run_script", "cryo_wait", "cryo_setpoint", "valve_open", "valve_close", "sample_type", "rga_check_signal"}
+MARKER_COMMENTS = {"gas is trapped to kf": "kf", "ab jetzt turbo switch moeglich": "turbo"}
 
 
 @dataclass(frozen=True)
@@ -50,6 +51,28 @@ class Stage:
     downstream: int
 
 
+@dataclass(frozen=True)
+class Marker:
+    name: str
+    line: int
+    boundary: int
+    anchor: str
+
+
+@dataclass(frozen=True)
+class MarkerTime:
+    marker: Marker
+    remaining: int
+    observations: dict[str, tuple[int, int]]
+
+
+@dataclass(frozen=True)
+class MarkerProfile:
+    seconds: int
+    count: int
+    transferred: bool = False
+
+
 @dataclass
 class Run:
     name: str
@@ -62,6 +85,8 @@ class Run:
     midrun: dict[int, int]
     aligned: tuple[int, int]
     measurements: tuple[int, ...]
+    markers: dict[str, MarkerTime]
+    marker_tracks: dict[tuple[int, int], int]
 
     @property
     def split(self) -> bool:
@@ -96,6 +121,71 @@ class Trace:
                 previous = chosen
                 offset = self.commands[chosen].line - event.line
         return matches
+
+
+def find_markers(directory: Path, traces: dict[str, Trace]) -> dict[str, dict[str, Marker]]:
+    found = {}
+    for path in directory.iterdir():
+        script = path.name.lower()
+        if script not in traces:
+            continue
+        commands = traces[script].commands
+        matches = defaultdict(list)
+        for line, raw in enumerate(read_export(path).split("\n"), 1):
+            comment = raw.lstrip()
+            if not comment.startswith("//"):
+                continue
+            name = MARKER_COMMENTS.get(" ".join(comment[2:].lower().replace("ö", "oe").split()))
+            if name is None:
+                continue
+            boundary = next((pos for pos, cmd in enumerate(commands) if cmd.line > line), None)
+            if boundary is None or boundary == 0:
+                continue
+            previous, following = commands[boundary - 1:boundary + 1]
+            if sum(cmd.line == following.line for cmd in commands) != 1:
+                continue
+            if name == "kf" and previous.name == "wait" and following.code == "valve_close(8)":
+                matches[name].append(Marker(name, line, boundary, "trap valve entry"))
+            elif name == "kf" and previous.code in {"valve_close(1)", "valve_close(2)"} and \
+                    following.code == "run_script(pgf_akx56.s54)":
+                matches[name].append(Marker(name, line, boundary, "following script launch"))
+            elif name == "turbo" and previous.code == "valve_close(6)" and following.code == "stop_and_wait(msr_x)":
+                matches[name].append(Marker(name, line, boundary, "valve dispatch before synchronization"))
+        eligible = {name: values[0] for name, values in matches.items() if len(values) == 1}
+        if eligible:
+            found[script] = eligible
+    return found
+
+
+def marker_entry(marker: Marker, commands: list[Command], aligned: dict[int, Event]) -> int | None:
+    if marker.anchor != "valve dispatch before synchronization":
+        event = aligned.get(marker.boundary)
+        previous = aligned.get(marker.boundary - 1)
+        if event is None or event.phase != "entry":
+            return None
+        if marker.anchor == "following script launch" and (previous is None or previous.seconds > event.seconds):
+            return None
+        return event.seconds
+    close = aligned.get(marker.boundary - 1)
+    following = next((event for pos, event in aligned.items() if pos > marker.boundary), None)
+    if close is None or close.phase != "entry" or following is None:
+        return None
+    # The valve's entry is logged, but the next instruction can block without an entry record.
+    # Measure dispatch from consecutive logged commands elsewhere in this same parent trace.
+    durations, same_valve = [], []
+    for pos, event in aligned.items():
+        after = aligned.get(pos + 1)
+        if commands[pos].name != "valve_close" or after is None or event.phase != "entry" or after.phase != "entry":
+            continue
+        elapsed = after.seconds - event.seconds
+        if 0 <= elapsed <= 8:
+            durations.append(elapsed)
+            if commands[pos].code == "valve_close(6)":
+                same_valve.append(elapsed)
+    if not durations:
+        return None
+    dispatch = quantile(same_valve if len(same_valve) >= 3 else durations, .50)
+    return min(close.seconds + dispatch, following.seconds)
 
 
 def find_finish(events: list[Event], trace: Trace, aligned: dict[int, Event]) -> tuple[int, int, int]:
@@ -205,7 +295,7 @@ def add_track(output, file, launch, windows):
         )
 
 
-def root_tracks(events, trace, aligned, finish, completion, sync_boundary) -> dict:
+def root_constraints(events, trace, aligned, finish, completion, sync_boundary):
     constraints = time_constraints(aligned)
     constraints.setdefault(0, events[0].seconds - 2)
     commands = trace.commands[:completion + 1]
@@ -213,9 +303,40 @@ def root_tracks(events, trace, aligned, finish, completion, sync_boundary) -> di
     constraints[sync_boundary] = finish - terminal_wait
     constraints[completion] = finish
     constraints[completion + 1] = finish
+    return commands, constraints
+
+
+def root_tracks(events, commands, constraints, finish) -> dict:
     output = {}
     add_track(output, events[0].script, 0, reconstruct(commands, constraints, finish))
     return output
+
+
+def marker_observations(events, commands, constraints, aligned, finish, markers):
+    times, new_constraints = {}, constraints.copy()
+    for name, marker in markers.items():
+        if marker.boundary >= len(commands):
+            continue
+        entry = marker_entry(marker, commands, aligned)
+        if entry is None:
+            continue
+        first = next(iter(aligned))
+        known = {"first action": (commands[first].line, entry - events[0].seconds)}
+        signature = ("valve_open", "8.0") if name == "kf" else ("cryo_wait", "2.0", "140.0")
+        candidates = [(pos, event) for pos, event in aligned.items() if pos < marker.boundary and
+                      event.signature == signature]
+        if candidates:
+            pos, event = candidates[-1]
+            label = "trap valve opens" if name == "kf" else "CKX cryostat wait exits"
+            known[label] = (commands[pos].line, entry - event.seconds)
+        times[name] = MarkerTime(marker, finish - entry, known)
+        new_constraints[marker.boundary] = entry
+    if not times:
+        return times, {}
+    visits = reconstruct(commands, new_constraints, finish)
+    pooled = {}
+    add_track(pooled, events[0].script, 0, visits)
+    return times, {(line, occurrence): window.typical for (_, _, line, occurrence), window in pooled.items()}
 
 
 def child_tracks(events, root, root_trace, aligned, traces, finish, output):
@@ -252,7 +373,7 @@ def child_tracks(events, root, root_trace, aligned, traces, finish, output):
             )
 
 
-def read_run(path, traces, measurements, plots) -> Run:
+def read_run(path, traces, measurements, plots, markers=None) -> Run:
     events = read_log(path)
     root = events[0].script
     if root not in traces or events[0].signature != ("run_script", "checkvalves.s54"):
@@ -273,8 +394,11 @@ def read_run(path, traces, measurements, plots) -> Run:
     if not 3600 < duration < 36 * 3600 or (outputs[-1].stamp - base).total_seconds() + outputs[-1].last_read_seconds > finish + 90:
         raise ValueError("invalid or incomplete sample duration")
     stages = stage_observations(events, trace, aligned, outputs)
-    tracks = root_tracks(events, trace, aligned, finish, completion, sync)
+    commands, constraints = root_constraints(events, trace, aligned, finish, completion, sync)
+    tracks = root_tracks(events, commands, constraints, finish)
     child_tracks(events, root, trace, aligned, traces, finish, tracks)
+    marker_times, marker_tracks = marker_observations(events, commands, constraints, aligned, finish,
+                                                       (markers or {}).get(root, {}))
     wanted_lines = {stage.gate for stage in stages.values()} | {stage.downstream for stage in stages.values()}
     midrun = {
         trace.commands[pos].line: finish - event.seconds
@@ -283,7 +407,8 @@ def read_run(path, traces, measurements, plots) -> Run:
         event.signature in {("sample_type", phase + "ar"), ("sample_type", phase + "he"), ("sample_type", phase + "ne")}
     }
     return Run(path.name, root, base + timedelta(seconds=events[0].seconds), duration, missing_plots,
-               stages, tracks, midrun, (verified, len(important)), tuple(m.number for m in outputs))
+               stages, tracks, midrun, (verified, len(important)), tuple(m.number for m in outputs), marker_times,
+               marker_tracks)
 
 
 def quantile(values, q):
@@ -378,6 +503,138 @@ def build_profiles(runs: list[Run], scripts, transferable):
     return profiles
 
 
+def calibration_marker_start(commands, marker):
+    before = commands[:marker.boundary]
+    if marker.name == "kf":
+        if len(before) >= 2 and before[-2].code == "valve_open(8)" and before[-1].wait > 0:
+            return marker.boundary - 2
+        return None
+    stages = {
+        gas: [i for i, cmd in enumerate(before) if cmd.name == "rga_check_signal" and
+              cmd.args[-2:] == ("nosplit.s54", f"split{gas}.s54")]
+        for gas in ("he", "ne")
+    }
+    if len(stages["he"]) != 1 or len(stages["ne"]) != 1:
+        return None
+    he, ne = stages["he"][0], stages["ne"][0]
+    helium = {cmd.code for cmd in before[he + 1:ne]}
+    neon = {cmd.code for cmd in before[ne + 1:]}
+    helium_joins = {"stop_and_wait(split)", "stop_and_wait(fhe_done)", "stop_and_wait(msr_he)"}
+    neon_joins = {"stop_and_wait(split)", "stop_and_wait(fne)", "stop_and_wait(msr_ne)"}
+    if not helium_joins <= helium or not neon_joins <= neon:
+        return None
+    return max(i for i, cmd in enumerate(before) if i > ne and cmd.code in neon_joins) + 1
+
+
+def marker_code(command, traces):
+    if command.name == "run_script" and re.fullmatch(r"stdinfo_\d+(?:small|big)\.s54", command.args[0]):
+        metadata = traces.get(command.args[0])
+        if metadata is not None and all(cmd.name in {"log_mm5400", "log_mm5400_message", "close_script"}
+                                        for cmd in metadata.commands):
+            return "run_script(calibration_metadata)"
+    return command.code
+
+
+def calibration_marker_intervals(traces, markers, positions):
+    intervals = {}
+    for root, descriptors in markers.items():
+        if not CALIBRATION.fullmatch(root):
+            continue
+        commands = traces[root].commands
+        for marker in descriptors.values():
+            start = calibration_marker_start(commands, marker)
+            if start is None:
+                continue
+            tail = commands[start:marker.boundary]
+            codes = tuple(marker_code(cmd, traces) for cmd in tail)
+            repeated = Counter(cmd.line for cmd in tail)
+            for ordinal, command in enumerate(tail):
+                location = (root, root, 0, command.line, 0)
+                prior = positions.get(location)
+                if repeated[command.line] == 1 and prior is not None and prior.basis in {"direct", "calibration-family"}:
+                    intervals[location + (marker.name, marker.line)] = (family(root), marker.name, marker.anchor, codes[ordinal:])
+    return intervals
+
+
+def build_marker_profiles(runs, traces, markers, positions, *, include_children=True):
+    results = {}
+    intervals = calibration_marker_intervals(traces, markers, positions)
+    calibration_samples = defaultdict(list)
+    by_root = defaultdict(list)
+    for run in runs:
+        if run.markers:
+            by_root[run.root].append(run)
+    for root, group in by_root.items():
+        paired = defaultdict(list)
+        for run in group:
+            for (line, occurrence), remaining in run.marker_tracks.items():
+                location = (root, root, 0, line, occurrence)
+                if occurrence and location not in positions:
+                    continue
+                for name, point in run.markers.items():
+                    if line < point.marker.line:
+                        paired[location + (name, point.marker.line)].append(max(0, remaining - point.remaining))
+            if not include_children:
+                continue
+            for (observed, launch, line, occurrence), window in run.tracks.items():
+                location = (root, observed, launch, line, occurrence)
+                if not launch or location not in positions:
+                    continue
+                for name, point in run.markers.items():
+                    if launch < point.marker.line:
+                        paired[location + (name, point.marker.line)].append(window.typical - point.remaining)
+        for key, values in paired.items():
+            results[key] = MarkerProfile(quantile(values, .5), len(values))
+            if key in intervals:
+                calibration_samples[intervals[key]].extend(values)
+    for key, interval in intervals.items():
+        values = calibration_samples.get(interval)
+        if key not in results and values:
+            results[key] = MarkerProfile(quantile(values, .5), len(values), transferred=True)
+    # A transfer requires the same named boundary and identical instructions up to it, including earlier gas handling.
+    equivalents = defaultdict(list)
+    for root, found in markers.items():
+        group = family(root)
+        if group is None:
+            continue
+        for name, marker in found.items():
+            prefix = traces[root].commands[:marker.boundary]
+            codes = tuple(marker_code(cmd, traces) if group.endswith("calibration") else cmd.code for cmd in prefix)
+            equivalents[group, name, codes, marker.anchor].append((root, marker, prefix))
+    direct = {key: value for key, value in results.items() if not value.transferred}
+    for contexts in equivalents.values():
+        if len(contexts) < 2:
+            continue
+        for ordinal, visit in enumerate(zip(*(prefix for _, _, prefix in contexts))):
+            candidates = []
+            for (root, marker, _), source in zip(contexts, visit):
+                key = (root, root, 0, source.line, 0, marker.name, marker.line)
+                if key in direct:
+                    candidates.append(direct[key])
+            if not candidates:
+                continue
+            best = max(candidates, key=lambda fit: fit.count)
+            for (root, marker, _), source in zip(contexts, visit):
+                key = (root, root, 0, source.line, 0, marker.name, marker.line)
+                if key not in results and len({cmd.line for cmd in traces[root].commands[:ordinal + 1]}) == ordinal + 1:
+                    results[key] = MarkerProfile(best.seconds, best.count, transferred=True)
+    return results
+
+
+def score_markers(profiles, runs):
+    metrics = defaultdict(list)
+    coverage = Counter()
+    for run in runs:
+        for name, point in run.markers.items():
+            for label, (line, wall_time) in point.observations.items():
+                key = (run.root, run.root, 0, line, 0, name, point.marker.line)
+                coverage[name, label] += 1
+                fit = profiles.get(key)
+                if fit is not None:
+                    metrics[name, label].append(abs(fit.seconds - wall_time))
+    return metrics, coverage
+
+
 def summarize_seconds(values, pad=2) -> Window:
     return Window(max(0, quantile(values, .05) - pad), quantile(values, .5), quantile(values, .95) + pad)
 
@@ -432,8 +689,9 @@ def profile_values(window: Window, count: int) -> tuple[int, int, int, int]:
     return window.typical, window.low, window.high, count
 
 
-def write_profiles(path, scripts, sources, runs, transferable):
+def write_profiles(path, scripts, sources, runs, transferable, traces, markers):
     profiles = build_profiles(runs, scripts, transferable)
+    milestones = build_marker_profiles(runs, traces, markers, profiles)
     extra, gross, slack = split_statistics(runs)
     rows = [("GLASKUGEL-HISTORY", 1), ("C", catalog_digest(sources))]
     rows.extend(("P", *key, *profile_values(profile.window, profile.count), profile.basis)
@@ -442,9 +700,10 @@ def write_profiles(path, scripts, sources, runs, transferable):
                 for key, values in sorted(extra.items()))
     rows.extend(("G", gas, *profile_values(summarize_seconds(values), len(values))) for gas, values in sorted(gross.items()) if values)
     rows.extend(("A", *key, *profile_values(split_range(values), len(values))) for key, values in sorted(slack.items()))
+    rows.extend(("M", *key, profile.seconds) for key, profile in sorted(milestones.items()))
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text("".join("\t".join(map(str, row)) + "\n" for row in rows), encoding="utf-8", newline="\n")
-    return profiles
+    return profiles, milestones
 
 
 def score(profiles, runs: list[Run], scripts, train: list[Run]):
@@ -536,8 +795,45 @@ def metric_row(section, label, values):
             f"{quantile(errors, .9)} s | {inside}/{len(values)} ({inside / len(values):.1%}) |")
 
 
+def milestone_report(runs, profiles, scores):
+    metrics, coverage = scores
+    evidence = Counter((name, point.marker.anchor) for run in runs for name, point in run.markers.items())
+    text = [
+        "## KF and turbo milestones", "",
+        "Each estimate takes the median of paired offsets from the highlighted command to the milestone within the same historical run. "
+        "The marker is the entry boundary of the next active instruction. KF uses the logged trap valve entry in calibrations and blanks, "
+        "or the PGF script launch directly after the final inlet valve closes in samples. Turbo uses the logged valve 6 close plus the short valve dispatch measured elsewhere in that run. "
+        "Its estimate excludes the following `stop_and_wait(msr_X)` duration. The turbo endpoint remains a reconstruction. "
+        "Child offsets can be negative when the parent has already passed the marker. Transfers require equivalent instructions through the same marker. "
+        "For calibration positions with an existing finish profile, KF transfer starts at the valve opening or fixed trapping wait, and turbo transfer starts after both split and measurement joins. These transfers pool paired offsets across runs with the same pipette size and equivalent remaining instructions.",
+        "", "| Marker | Reconstructed from | Accepted runs |", "| --- | --- | ---: |",
+    ]
+    for (name, anchor), count in sorted(evidence.items()):
+        text.append(f"| {name.upper()} | {anchor} | {count} |")
+    text.extend([
+        "", "Held-out offsets are scored at a known event timestamp. On a blocking instruction the photo model includes the time spent on that command, so the error at the logged exit can include this phase difference.",
+        "", "| Marker | Held-out observation | Scored / eligible | Median absolute error | 90th-percentile absolute error |",
+        "| --- | --- | ---: | ---: | ---: |",
+    ])
+    for (name, label), count in sorted(coverage.items()):
+        errors = metrics.get((name, label), ())
+        statistics = f"{quantile(errors, .5)} s | {quantile(errors, .9)} s" if errors else "— | —"
+        text.append(f"| {name.upper()} | {label} | {len(errors)}/{count} | {statistics} |")
+    text.extend(["", "| Example | KF offset | Turbo offset |", "| --- | ---: | ---: |"])
+    for root, line in (("cal2small.s54", 9), ("cal5small.s54", 336), ("cal7big.s54", 74), ("cal7big.s54", 336),
+                       ("sample-water-evening.s54", 9)):
+        values = {key[5]: f"{profile.seconds:,} s" for key, profile in profiles.items() if key[:5] == (root, root, 0, line, 0)}
+        for key in profiles:
+            if key[0] == root and key[6] <= line:
+                values.setdefault(key[5], "Reached by source order")
+        text.append(f"| `{root}:{line}` | {values.get('kf', '—')} | {values.get('turbo', '—')} |")
+    transfers = sum(profile.transferred for profile in profiles.values())
+    text.extend(["", f"The asset adds {len(profiles):,} milestone positions, including {transfers:,} equivalent-instruction transfers.", ""])
+    return text
+
+
 def write_report(path, runs, excluded, invalid, counts, profiles, held_out, training, scores, water_replay,
-                 asset, plot_audit, archive_scripts):
+                 asset, plot_audit, archive_scripts, milestones, milestone_scores):
     whole, midrun, stages, coverage = scores
     direct_counts = Counter(run.root for run in runs)
     kinds = Counter((run.root, run.stages["he"].count, run.stages["ne"].count) for run in runs)
@@ -627,7 +923,8 @@ def write_report(path, runs, excluded, invalid, counts, profiles, held_out, trai
         text.extend(["", "## Supplied photo position", "", f"`cal5small.s54` line 336 has a typical remaining time of {example.window.typical:,} s and a modeled range of {example.window.low:,}–{example.window.high:,} s from {example.count} {'run' if example.count == 1 else 'runs'} {basis}. Its script-only lower bound is 3,146 s."])
         if exits:
             text[-1] += f" The median logged cryostat exit was {quantile(exits, .50):,} s before the modeled finish."
-    text.extend(["", f"The shipped UTF-8 TSV contains {len(profiles):,} position profiles and aggregate split statistics ({asset.stat().st_size:,} bytes). It omits sample IDs, raw LOG entries, readings and plots.", ""])
+    text.extend(["", *milestone_report(runs, milestones, milestone_scores)])
+    text.extend([f"The shipped UTF-8 TSV contains {len(profiles):,} finish profiles, milestone offsets, and aggregate split statistics ({asset.stat().st_size:,} bytes). It omits sample IDs, raw LOG entries, readings and plots.", ""])
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text("\n".join(text), encoding="utf-8", newline="\n")
 
@@ -641,6 +938,7 @@ def main():
     args = parser.parse_args()
     scripts = read_scripts(args.scripts)
     traces = {file: Trace(expand(commands)) for file, commands in scripts.items()}
+    markers = find_markers(args.scripts, traces)
     copies = read_scripts(args.outputs)
     matching_copies = sum([c.code for c in commands] == [c.code for c in scripts.get(file, ())]
                           for file, commands in copies.items())
@@ -649,7 +947,7 @@ def main():
     runs, excluded = [], Counter()
     for path in sorted(p for p in args.outputs.iterdir() if p.suffix.lower() == ".log"):
         try:
-            runs.append(read_run(path, traces, measurements, plots))
+            runs.append(read_run(path, traces, measurements, plots, markers))
         except ValueError as exc:
             excluded[str(exc)] += 1
     measurement_counts = Counter(number for run in runs for number in run.measurements)
@@ -667,11 +965,13 @@ def main():
     transferable = transfer_lines(scripts)
     fitted = build_profiles(training, scripts, transferable)
     scores = score(fitted, held_out, scripts, training)
+    marker_scores = score_markers(build_marker_profiles(training, traces, markers, fitted, include_children=False), held_out)
     water_replay = water_split_backtest(runs, scripts, transferable)
-    profiles = write_profiles(args.asset, scripts, args.scripts, runs, transferable)
+    profiles, milestones = write_profiles(args.asset, scripts, args.scripts, runs, transferable, traces, markers)
     write_report(args.report, runs, excluded, invalid, counts, profiles, held_out, training, scores, water_replay, args.asset,
-                 plot_modification_audit(args.outputs), (matching_copies, len(copies)))
-    print(f"Accepted {len(runs)} runs, held out {len(held_out)}, wrote {len(profiles):,} profiles to {args.asset}.")
+                 plot_modification_audit(args.outputs), (matching_copies, len(copies)), milestones, marker_scores)
+    print(f"Accepted {len(runs)} runs, held out {len(held_out)}, wrote {len(profiles):,} finish and "
+          f"{len(milestones):,} milestone profiles to {args.asset}.")
 
 
 if __name__ == "__main__":

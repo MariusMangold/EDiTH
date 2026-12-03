@@ -100,4 +100,33 @@ Gross cycle medians were 689 s for He (5 cycles) and 718 s for Ne (193 cycles).
 
 `cal5small.s54` line 336 has a typical remaining time of 4,877 s and a modeled range of 4,325–5,428 s from 1 run with direct observations. Its script-only lower bound is 3,146 s. The median logged cryostat exit was 4,815 s before the modeled finish.
 
-The shipped UTF-8 TSV contains 43,071 position profiles and aggregate split statistics (3,064,416 bytes). It omits sample IDs, raw LOG entries, readings and plots.
+## KF and turbo milestones
+
+Each estimate takes the median of paired offsets from the highlighted command to the milestone within the same historical run. The marker is the entry boundary of the next active instruction. KF uses the logged trap valve entry in calibrations and blanks, or the PGF script launch directly after the final inlet valve closes in samples. Turbo uses the logged valve 6 close plus the short valve dispatch measured elsewhere in that run. Its estimate excludes the following `stop_and_wait(msr_X)` duration. The turbo endpoint remains a reconstruction. Child offsets can be negative when the parent has already passed the marker. Transfers require equivalent instructions through the same marker. For calibration positions with an existing finish profile, KF transfer starts at the valve opening or fixed trapping wait, and turbo transfer starts after both split and measurement joins. These transfers pool paired offsets across runs with the same pipette size and equivalent remaining instructions.
+
+| Marker | Reconstructed from | Accepted runs |
+| --- | --- | ---: |
+| KF | following script launch | 47 |
+| KF | trap valve entry | 644 |
+| TURBO | valve dispatch before synchronization | 598 |
+
+Held-out offsets are scored at a known event timestamp. On a blocking instruction the photo model includes the time spent on that command, so the error at the logged exit can include this phase difference.
+
+| Marker | Held-out observation | Scored / eligible | Median absolute error | 90th-percentile absolute error |
+| --- | --- | ---: | ---: | ---: |
+| KF | first action | 138/139 | 23 s | 1595 s |
+| KF | trap valve opens | 139/139 | 1 s | 2 s |
+| TURBO | CKX cryostat wait exits | 122/122 | 62 s | 73 s |
+| TURBO | first action | 121/122 | 23 s | 1545 s |
+
+| Example | KF offset | Turbo offset |
+| --- | ---: | ---: |
+| `cal2small.s54:9` | 3,564 s | 15,244 s |
+| `cal5small.s54:336` | Reached by source order | 2,996 s |
+| `cal7big.s54:74` | 602 s | — |
+| `cal7big.s54:336` | Reached by source order | 3,005 s |
+| `sample-water-evening.s54:9` | 4,727 s | 16,978 s |
+
+The asset adds 21,606 milestone positions, including 735 equivalent-instruction transfers.
+
+The shipped UTF-8 TSV contains 43,071 finish profiles, milestone offsets, and aggregate split statistics (4,266,640 bytes). It omits sample IDs, raw LOG entries, readings and plots.

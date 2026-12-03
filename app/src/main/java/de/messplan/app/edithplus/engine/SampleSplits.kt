@@ -88,7 +88,7 @@ internal class SampleSplits(
         val cycle = profiles.cycles[stage.gas] ?: TimeRange(stage.cycleWaits, stage.cycleWaits, stage.cycleWaits, 0)
         val slack = keys.firstNotNullOfOrNull { profiles.overlap[it] }
             ?: inferOverlap(rows, cycle, stage.concurrentCommands.isNotEmpty())
-        return SplitScenario(stage.gas, progress, rows, cycle, slack)
+        return SplitScenario(stage.gas, stage.join, progress, rows, cycle, slack)
     }
 
     private fun compatibleKeys(stage: SplitStage): List<GasStage> = buildList {
@@ -175,6 +175,7 @@ internal class SampleSplits(
 
 internal class SplitScenario(
     val gas: SplitGas,
+    val joinLine: Int,
     val progress: SplitProgress,
     private val measured: Map<Int, TimeRange>,
     private val cycle: TimeRange,

@@ -41,12 +41,18 @@ import de.messplan.app.edithplus.engine.HistoricalAssessment
 import de.messplan.app.edithplus.engine.HistoricalConfidence
 import de.messplan.app.edithplus.engine.HistoricalEstimator
 import de.messplan.app.edithplus.engine.HistoricalProfiles
+import de.messplan.app.edithplus.engine.MilestoneEstimate
+import de.messplan.app.edithplus.engine.MilestoneState
 import de.messplan.app.edithplus.engine.ParentLocation
+import de.messplan.app.edithplus.engine.RunMilestone
 import de.messplan.app.edithplus.engine.ScriptCatalog
 import de.messplan.app.edithplus.engine.SplitGas
 import java.io.File
 import java.io.IOException
 import java.text.SimpleDateFormat
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import java.util.Date
 import java.util.Locale
 
@@ -851,10 +857,13 @@ class EdithPlusActivity : ComponentActivity() {
         val cryoNote = current.notes.firstOrNull()
             ?.takeIf { observedRow.startsWith("cryo_wait", ignoreCase = true) && it.startsWith("Waiting for cryostat") }
         ui.add(this, ui.heading("Time remaining"))
-        ui.add(this, historicalCard(current, timestamp).apply {
+        ui.add(this, historicalCard(current).apply {
             cryoNote?.let { ui.add(this, ui.text(it, 15, ui.amber), 8) }
             ui.add(this, ui.text(timeSource(), 14, ui.muted), 8)
         }, 18)
+        if (current.historical.milestones.isNotEmpty()) {
+            ui.add(this, milestoneCard(current.historical.milestones, timestamp), 14)
+        }
         ui.add(this, ui.card().apply {
             ui.add(this, ui.label("ACTIVE INSTRUCTION"))
             ui.add(this, ui.text("${selected.file} · line ${selected.line}", 16, bold = true), 8)
@@ -923,7 +932,7 @@ class EdithPlusActivity : ComponentActivity() {
         ui.add(this, ui.button("New scan", primary = true, action = ::reset), 8)
     }
 
-    private fun historicalCard(current: Result, timestamp: Long) = ui.card().apply {
+    private fun historicalCard(current: Result) = ui.card().apply {
         ui.add(this, ui.label("HISTORICAL ESTIMATE"))
         val selected = current.selection
         ui.add(this, ui.text("Until ${selected.caller?.file ?: selected.file} finishes", 17, bold = true), 8)
@@ -939,16 +948,37 @@ class EdithPlusActivity : ComponentActivity() {
             val label = if (estimate.sampleCount == 1) "Estimated range" else "Historical range"
             val range = if (lower == upper) "$label around $lower" else "$label $lower to $upper"
             ui.add(this, ui.text(range, 15), 7)
-            val runLabel = if (estimate.sampleCount == 1) "run" else "runs"
-            ui.add(this, ui.text("Based on ${estimate.sampleCount} historical $runLabel", 14, ui.muted), 7)
             if (estimate.confidence == HistoricalConfidence.LOW) {
                 ui.add(this, ui.text("Limited historical evidence", 13, ui.amber), 5)
             }
-            completionTime(timestamp, estimate.typicalSeconds, rounded = true)?.let {
-                ui.add(this, ui.text("Typical completion around $it", 14, ui.muted), 5)
-            }
         }
         historical.note?.let { ui.add(this, ui.text(it, 14, ui.muted), 8) }
+    }
+
+    private fun milestoneCard(milestones: List<MilestoneEstimate>, timestamp: Long) = ui.card().apply {
+        milestones.forEachIndexed { index, milestone ->
+            val label = when (milestone.milestone) {
+                RunMilestone.KF_TRAPPED -> "Gas trapped to KF"
+                RunMilestone.TURBO_SWITCH -> "Turbo switch possible"
+            }
+            ui.add(this, ui.heading(label, 16), if (index == 0) 0 else 16)
+            when (milestone.state) {
+                MilestoneState.REACHED -> ui.add(this, ui.text("Already reached", 15, ui.muted), 5)
+                MilestoneState.LIKELY_REACHED -> ui.add(this, ui.text("Likely reached", 15, ui.muted), 5)
+                MilestoneState.UNAVAILABLE -> ui.add(this, ui.text("Timing unavailable", 15, ui.muted), 5)
+                MilestoneState.UPCOMING -> {
+                    val seconds = milestone.seconds
+                    if (seconds == null || seconds < 0) {
+                        ui.add(this, ui.text("Timing unavailable", 15, ui.muted), 5)
+                    } else {
+                        val remaining = if (seconds == 0L) "Now" else "In ${roundedDuration(seconds)}"
+                        ui.add(this, ui.text(remaining, 19, ui.mint, bold = true), 5)
+                        val clock = milestoneClockTime(timestamp, seconds) ?: "Clock time unavailable"
+                        ui.add(this, ui.text(clock, 14, ui.muted), 4)
+                    }
+                }
+            }
+        }
     }
 
     private fun splitPage(current: Result) = pageContent().apply {
@@ -1117,14 +1147,17 @@ class EdithPlusActivity : ComponentActivity() {
         return source.capturedAt.takeIf { it > 0 } ?: source.savedAt
     }
 
-    private fun completionTime(timestamp: Long, seconds: Long, rounded: Boolean = false): String? =
+    private fun milestoneClockTime(timestamp: Long, seconds: Long): String? {
+        if (timestamp <= 0 || seconds !in 0L..((Long.MAX_VALUE - timestamp) / 1_000)) return null
+        val observed = Instant.ofEpochMilli(timestamp).atZone(ZoneId.systemDefault())
+        val target = observed.plusSeconds(seconds)
+        val pattern = if (target.toLocalDate() == observed.toLocalDate()) "HH:mm" else "d MMM yyyy, HH:mm"
+        return DateTimeFormatter.ofPattern(pattern, Locale.getDefault()).format(target)
+    }
+
+    private fun completionTime(timestamp: Long, seconds: Long): String? =
         if (timestamp > 0 && seconds in 1L..((Long.MAX_VALUE - timestamp) / 1_000)) {
-            val completion = timestamp + seconds * 1_000
-            if (rounded) {
-                SimpleDateFormat("d MMM yyyy, HH:mm z", Locale.getDefault()).format(Date(completion))
-            } else {
-                time(Date(completion))
-            }
+            time(Date(timestamp + seconds * 1_000))
         } else {
             null
         }
