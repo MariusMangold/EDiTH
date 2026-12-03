@@ -1,0 +1,542 @@
+// Test script for long term stability of Ne20 fastcal, ranging from 0 to 7 splits
+// Use e.g. after filament change and new tuning
+// Edith Engelhardt
+// 24.10.23
+
+
+// +++ check all valves ++++++++++++++
+display(checking valves...)
+run_script(CheckValves.s54)
+stop_and_wait(CheckValves)
+
+run_script(isotope_masses.s54) 
+
+//pump MM5400
+valve_open(26)
+
+// +++ load Tunefile from Ne to masslynx +++
+masslynx_load_tunefile(c:\IonVantage Projects\Laci.PRO\ACQUDB\necurrent.IPR)
+display(set new source tuning...)
+
+// +++ start conditions of valves and temperatures ++++++++++++++
+display(set valves to start conditions...)
+run_script(valves_start.s54)
+stop_and_wait(valves_start)
+
+
+
+
+
+
+//*******************************
+//******** NeFC 0 Splits ********
+//*******************************
+
+// close fastcal inlet area
+valve_close(28)
+valve_close(25)
+valve_close(21)
+valve_close(22)
+
+//set sample info for data-logfile name
+sample_number()
+sample_type(FNe_0splits)
+
+open_plot(measureplot;Ne20F;Ne22F)
+plot_x_label(measureplot;time)
+plot_y_label(measureplot;signal)
+plot_y_type(measureplot;relative)
+
+// Ne FastCal pipettieren
+masslynx_set_magnet(Ne20F)
+wait(2)
+pip(5;1)
+wait(20)
+
+// inlet into MM5400
+valve_close(26)
+wait(10)
+valve_open(25)
+masslynx_set_time_zero()
+
+run_script(msr_Ne20_peaksearch.s54)
+stop_and_wait(scanNe20)
+wait(1)
+
+// measure Ne20 signal on Faraday
+repeat(400)
+masslynx_read_signal_vs_time(PEAK;Ne20F;F;6000;2000;0)->measureplot(Ne20F)
+wait(1)
+repeat_end()
+
+valve_close(25)
+
+// pump MM5400 and FCinlet
+valve_open(26)
+valve_open(28)
+wait(180)
+close_plot(measureplot)
+
+
+
+
+//*******************************
+//******** NeFC 1 Splits ********
+//*******************************
+
+// close fastcal inlet area
+valve_close(28)
+valve_close(25)
+valve_close(21)
+valve_close(22)
+
+//set sample info for data-logfile name
+sample_number()
+sample_type(FNe_1split)
+
+open_plot(measureplot;Ne20F;Ne22F)
+plot_x_label(measureplot;time)
+plot_y_label(measureplot;signal)
+plot_y_type(measureplot;relative)
+
+// Ne FastCal pipettieren
+masslynx_set_magnet(Ne20F)
+wait(2)
+pip(5;1)
+wait(20)
+
+//Do 1 split from volumes of V23&24
+valve_close(24)
+valve_close(23)
+valve_open(28)
+wait(30)
+valve_close(28)
+valve_open(24)
+valve_open(23)
+wait(30)
+
+// inlet into MM5400
+valve_close(26)
+wait(10)
+valve_open(25)
+masslynx_set_time_zero()
+
+run_script(msr_Ne20_peaksearch.s54)
+stop_and_wait(scanNe20)
+wait(1)
+
+// measure Ne20 signal on Faraday
+repeat(400)
+masslynx_read_signal_vs_time(PEAK;Ne20F;F;6000;2000;0)->measureplot(Ne20F)
+wait(1)
+repeat_end()
+
+valve_close(25)
+
+// pump MM5400 and FCinlet
+valve_open(26)
+valve_open(28)
+wait(180)
+close_plot(measureplot)
+
+
+
+
+//*******************************
+//******** NeFC 2 Splits ********
+//*******************************
+
+// close fastcal inlet area
+valve_close(28)
+valve_close(25)
+valve_close(21)
+valve_close(22)
+
+//set sample info for data-logfile name
+sample_number()
+sample_type(FNe_2splits)
+
+open_plot(measureplot;Ne20F;Ne22F)
+plot_x_label(measureplot;time)
+plot_y_label(measureplot;signal)
+plot_y_type(measureplot;relative)
+
+// Ne FastCal pipettieren
+masslynx_set_magnet(Ne20F)
+wait(2)
+pip(5;1)
+wait(20)
+
+//Do 2 splits from volumes of V23&24
+repeat(1)
+valve_close(24)
+valve_close(23)
+valve_open(28)
+wait(30)
+valve_close(28)
+valve_open(24)
+valve_open(23)
+wait(30)
+repeat_end()
+
+// inlet into MM5400
+valve_close(26)
+wait(10)
+valve_open(25)
+masslynx_set_time_zero()
+
+run_script(msr_Ne20_peaksearch.s54)
+stop_and_wait(scanNe20)
+wait(1)
+
+// measure Ne20 signal on Faraday
+repeat(400)
+masslynx_read_signal_vs_time(PEAK;Ne20F;F;6000;2000;0)->measureplot(Ne20F)
+wait(1)
+repeat_end()
+
+valve_close(25)
+
+// pump MM5400 and FCinlet
+valve_open(26)
+valve_open(28)
+wait(180)
+close_plot(measureplot)
+
+
+
+
+
+//*******************************
+//******** NeFC 3 Splits ********
+//*******************************
+
+// close fastcal inlet area
+valve_close(28)
+valve_close(25)
+valve_close(21)
+valve_close(22)
+
+//set sample info for data-logfile name
+sample_number()
+sample_type(FNe_3splits)
+
+open_plot(measureplot;Ne20F;Ne22F)
+plot_x_label(measureplot;time)
+plot_y_label(measureplot;signal)
+plot_y_type(measureplot;relative)
+
+// Ne FastCal pipettieren
+masslynx_set_magnet(Ne20F)
+wait(2)
+pip(5;1)
+wait(20)
+
+//Do 3 splits from volumes of V23&24
+repeat(2)
+valve_close(24)
+valve_close(23)
+valve_open(28)
+wait(30)
+valve_close(28)
+valve_open(24)
+valve_open(23)
+wait(30)
+repeat_end()
+
+// inlet into MM5400
+valve_close(26)
+wait(10)
+valve_open(25)
+masslynx_set_time_zero()
+
+run_script(msr_Ne20_peaksearch.s54)
+stop_and_wait(scanNe20)
+wait(1)
+
+// measure Ne20 signal on Faraday
+repeat(400)
+masslynx_read_signal_vs_time(PEAK;Ne20F;F;6000;2000;0)->measureplot(Ne20F)
+wait(1)
+repeat_end()
+
+valve_close(25)
+
+// pump MM5400 and FCinlet
+valve_open(26)
+valve_open(28)
+wait(180)
+close_plot(measureplot)
+
+
+
+
+
+//*******************************
+//******** NeFC 4 Splits ********
+//*******************************
+
+// close fastcal inlet area
+valve_close(28)
+valve_close(25)
+valve_close(21)
+valve_close(22)
+
+//set sample info for data-logfile name
+sample_number()
+sample_type(FNe_4splits)
+
+open_plot(measureplot;Ne20F;Ne22F)
+plot_x_label(measureplot;time)
+plot_y_label(measureplot;signal)
+plot_y_type(measureplot;relative)
+
+// Ne FastCal pipettieren
+masslynx_set_magnet(Ne20F)
+wait(2)
+pip(5;1)
+wait(20)
+
+//Do 4 splits from volumes of V23&24
+repeat(3)
+valve_close(24)
+valve_close(23)
+valve_open(28)
+wait(30)
+valve_close(28)
+valve_open(24)
+valve_open(23)
+wait(30)
+repeat_end()
+
+// inlet into MM5400
+valve_close(26)
+wait(10)
+valve_open(25)
+masslynx_set_time_zero()
+
+run_script(msr_Ne20_peaksearch.s54)
+stop_and_wait(scanNe20)
+wait(1)
+
+// measure Ne20 signal on Faraday
+repeat(400)
+masslynx_read_signal_vs_time(PEAK;Ne20F;F;6000;2000;0)->measureplot(Ne20F)
+wait(1)
+repeat_end()
+
+valve_close(25)
+
+// pump MM5400 and FCinlet
+valve_open(26)
+valve_open(28)
+wait(180)
+close_plot(measureplot)
+
+
+
+//*******************************
+//******** NeFC 5 Splits ********
+//*******************************
+
+// close fastcal inlet area
+valve_close(28)
+valve_close(25)
+valve_close(21)
+valve_close(22)
+
+//set sample info for data-logfile name
+sample_number()
+sample_type(FNe_5splits)
+
+open_plot(measureplot;Ne20F;Ne22F)
+plot_x_label(measureplot;time)
+plot_y_label(measureplot;signal)
+plot_y_type(measureplot;relative)
+
+// Ne FastCal pipettieren
+masslynx_set_magnet(Ne20F)
+wait(2)
+pip(5;1)
+wait(20)
+
+//Do 5 splits from volumes of V23&24
+repeat(4)
+valve_close(24)
+valve_close(23)
+valve_open(28)
+wait(30)
+valve_close(28)
+valve_open(24)
+valve_open(23)
+wait(30)
+repeat_end()
+
+// inlet into MM5400
+valve_close(26)
+wait(10)
+valve_open(25)
+masslynx_set_time_zero()
+
+run_script(msr_Ne20_peaksearch.s54)
+stop_and_wait(scanNe20)
+wait(1)
+
+// measure Ne20 signal on Faraday
+repeat(400)
+masslynx_read_signal_vs_time(PEAK;Ne20F;F;6000;2000;0)->measureplot(Ne20F)
+wait(1)
+repeat_end()
+
+valve_close(25)
+
+// pump MM5400 and FCinlet
+valve_open(26)
+valve_open(28)
+wait(180)
+close_plot(measureplot)
+
+
+
+
+
+
+//*******************************
+//******** NeFC 6 Splits ********
+//*******************************
+
+// close fastcal inlet area
+valve_close(28)
+valve_close(25)
+valve_close(21)
+valve_close(22)
+
+//set sample info for data-logfile name
+sample_number()
+sample_type(FNe_6splits)
+
+open_plot(measureplot;Ne20F;Ne22F)
+plot_x_label(measureplot;time)
+plot_y_label(measureplot;signal)
+plot_y_type(measureplot;relative)
+
+// Ne FastCal pipettieren
+masslynx_set_magnet(Ne20F)
+wait(2)
+pip(5;1)
+wait(20)
+
+//Do 6 splits from volumes of V23&24
+repeat(5)
+valve_close(24)
+valve_close(23)
+valve_open(28)
+wait(30)
+valve_close(28)
+valve_open(24)
+valve_open(23)
+wait(30)
+repeat_end()
+
+// inlet into MM5400
+valve_close(26)
+wait(10)
+valve_open(25)
+masslynx_set_time_zero()
+
+run_script(msr_Ne20_peaksearch.s54)
+stop_and_wait(scanNe20)
+wait(1)
+
+// measure Ne20 signal on Faraday
+repeat(400)
+masslynx_read_signal_vs_time(PEAK;Ne20F;F;6000;2000;0)->measureplot(Ne20F)
+wait(1)
+repeat_end()
+
+valve_close(25)
+
+// pump MM5400 and FCinlet
+valve_open(26)
+valve_open(28)
+wait(180)
+close_plot(measureplot)
+
+
+
+
+
+
+//*******************************
+//******** NeFC 7 Splits ********
+//*******************************
+
+// close fastcal inlet area
+valve_close(28)
+valve_close(25)
+valve_close(21)
+valve_close(22)
+
+//set sample info for data-logfile name
+sample_number()
+sample_type(FNe_7splits)
+
+open_plot(measureplot;Ne20F;Ne22F)
+plot_x_label(measureplot;time)
+plot_y_label(measureplot;signal)
+plot_y_type(measureplot;relative)
+
+// Ne FastCal pipettieren
+masslynx_set_magnet(Ne20F)
+wait(2)
+pip(5;1)
+wait(20)
+
+//Do 7 splits from volumes of V23&24
+repeat(6)
+valve_close(24)
+valve_close(23)
+valve_open(28)
+wait(30)
+valve_close(28)
+valve_open(24)
+valve_open(23)
+wait(30)
+repeat_end()
+
+// inlet into MM5400
+valve_close(26)
+wait(10)
+valve_open(25)
+masslynx_set_time_zero()
+
+run_script(msr_Ne20_peaksearch.s54)
+stop_and_wait(scanNe20)
+wait(1)
+
+// measure Ne20 signal on Faraday
+repeat(400)
+masslynx_read_signal_vs_time(PEAK;Ne20F;F;6000;2000;0)->measureplot(Ne20F)
+wait(1)
+repeat_end()
+
+valve_close(25)
+
+// pump MM5400 and FCinlet
+valve_open(26)
+valve_open(28)
+wait(180)
+close_plot(measureplot)
+
+
+
+
+// +++ set valves to initial condition ++++++++++++++
+display(pump all...)
+run_script(valves_start.s54)
+stop_and_wait(valves_start)
+wait(5)
+
+// indicate that next sample can be measured
+sample_prep_finished()
+close_script()

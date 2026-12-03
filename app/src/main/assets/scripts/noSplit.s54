@@ -1,0 +1,6 @@
+//(just say proceed split)
+//(21.12.05)
+display(no splitting...)
+wait(15)
+proceed_script(split)
+close_script()

@@ -1,0 +1,22 @@
+// This script simply performes some cryo cycling
+
+
+repeat(150)
+
+cryo_setpoint(1;50)
+cryo_wait(1;50)
+wait(100)
+cryo_setpoint(1;42)
+cryo_wait(1;42)
+wait(100)
+cryo_setpoint(1;90)
+cryo_wait(1;90)
+wait(200)
+cryo_setpoint(1;8)
+cryo_wait(1;10)
+wait(200)
+
+repeat_end()
+
+sample_prep_finished()
+close_script()

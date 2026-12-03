@@ -1,0 +1,199 @@
+// Create new Kr/Xe Fastcal
+// 2014/04/14 Tillmann
+// Updated by Sven Riedner, Florian Freundt 2022/06/01
+// Wird aus einer 2m langen Wasserprobe (AEW) erstellt
+
+// +++ check all valves ++++++++++++++
+display(checking valves...)
+run_script(CheckValves.s54)
+stop_and_wait(CheckValves)
+
+run_script(isotope_masses.s54)
+
+//+++ set some internal counters ++++++++++++++
+He_dilution(0)
+Ne_dilution(0)
+reset_counter_pip3()
+
+
+
+// +++ start conditions of valves and temperatures ++++++++++++++
+display(set valves to start conditions...)
+run_script(valves_start.s54)
+cryo_setpoint(2;25)
+cryo_setpoint(1;8)
+stop_and_wait(valves_start)
+
+
+cryo_wait(2;25)
+valve_close(2)
+
+valve_close(5)
+valve_close(4)
+message(Open Sample and start stirring)
+wait(5)
+
+valve_open(2)
+valve_open(5)
+wait(2)
+valve_open(6)
+
+
+wait(1200)
+// abgewandelte Stanley He-Ne-Freisetzung in PGF ++++++++++++
+cryo_wait(1;12)
+valve_open(8)
+wait(300)
+valve_close(8)
+valve_close(6)
+wait(2)
+cryo_setpoint(2;60) 
+wait(100)
+cryo_setpoint(2;25)
+wait(150)
+valve_open(6)
+wait(150)
+cryo_wait(2;25)
+valve_close(2)
+
+
+display(He/Ne -> KF...)
+valve_open(8)
+// waiting time to trap gas to KF
+wait(900)
+// gas is trapped to KF
+valve_close(8)
+valve_close(29)
+
+cryo_setpoint(1;300)
+
+
+///////////////////////////////////////
+// This part is adapted from the script PGF_AKX.s54. Some freezing and expansion times are longer.
+
+
+valve_close(6)
+cryo_setpoint(2;290)    
+valve_open(4)
+valve_open(5)
+display(Heat PGT)
+cryo_wait(2;280)
+display(Expand AKX)
+valve_close(20)
+valve_close(19)
+pip3_close()
+valve_open(27)
+wait(900)  //ueberpruefen       // wait at least 900 seconds
+
+
+valve_close(27)
+wait(2)
+valve_open(4)
+valve_open(5)
+valve_open(6)
+valve_close(11)
+valve_close(18)
+wait(1)
+
+//Clean KF
+valve_open(10)
+valve_open(9)
+
+pip3_open()
+cryo_setpoint(2;56)
+wait(2400)
+
+
+valve_close(6)
+valve_open(7)
+valve_open(27)
+display(Freeze Kr and Xe)
+cryo_wait(2;56)
+wait(1500)
+
+valve_close(27)
+valve_close(7)
+
+pip3_close()
+
+display(Pump off Ar)
+valve_open(6)
+valve_open(4)
+valve_open(5)
+valve_close(9)
+valve_close(10)
+valve_close(13)
+
+cryo_setpoint(1;8) // KF is clean now, cool it down
+
+valve_open(11)
+valve_open(20)
+pip3_open()
+wait(400)
+pip3_close()
+valve_close(6)
+
+
+
+////////////////////////////////////////////////////////////////////////////
+
+
+// 10 times PGF cycling to remove Ar
+
+repeat(9)
+cryo_setpoint(2;75)
+cryo_wait(2;75)
+wait(100)
+cryo_setpoint(2;57)
+cryo_wait(2;57)
+wait(10)
+valve_open(6)
+wait(500)
+valve_close(6)
+repeat_end()
+
+
+
+// Tranfer Gas to Fastcal volume
+valve_close(6)
+valve_close(5)
+cryo_setpoint(2;140)
+wait(60) 
+cryo_wait(2;140)
+wait(100)
+valve_close(11)
+valve_close(20)
+valve_close(24)
+valve_close(28)
+
+message(Now close all Fastcal pipettes!)
+
+wait(2)
+
+valve_open(7)	
+valve_open(21)				
+
+
+message(Now open the AKX Fastcal pipette ("Pipette durchschalten" -> press upper pipette button -> confirm by pressing "Return"))
+
+wait(2400)
+
+message(Now close the pipette (press upper pipette button). Done :-) )
+
+wait(2)
+valve_open(24)
+valve_open(28)
+
+
+// Clean PGF		
+valve_close(7)
+cryo_setpoint(2;300)
+run_script(valves_start.s54)
+
+wait(500)
+cryo_setpoint(2;25)
+
+
+sample_prep_finished()
+close_script()
+

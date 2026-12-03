@@ -1,0 +1,562 @@
+// Test script for long term stability of He fastcal, ranging from 0 to 7 splits
+// Use e.g. after filament change and new tuning
+// Edith Engelhardt
+// 24.10.23
+
+
+// +++ check all valves ++++++++++++++
+display(checking valves...)
+run_script(CheckValves.s54)
+stop_and_wait(CheckValves)
+
+run_script(isotope_masses.s54) 
+
+//pump MM5400
+valve_open(26)
+
+// +++ load tunefile fro He to masslynx ++++
+masslynx_load_tunefile(c:\IonVantage Projects\Laci.PRO\ACQUDB\helium4current.IPR)
+
+// +++ start conditions of valves and temperatures ++++++++++++++
+display(set valves to start conditions...)
+run_script(valves_start.s54)
+stop_and_wait(valves_start)
+
+
+
+
+//*******************************
+//******** HeFC 0 Splits ********
+//*******************************
+
+// close fastcal inlet area
+valve_close(28)
+valve_close(25)
+valve_close(21)
+valve_close(22)
+
+//set sample info for data-logfile name
+sample_number()
+sample_type(FHe_0splits)
+
+open_plot(measureplot;He3M;He4F)
+plot_x_label(measureplot;time)
+plot_y_label(measureplot;signal)
+plot_y_type(measureplot;relative)
+
+// inlet of He FC pipette
+wait(2)
+pip(4;1)
+wait(20)
+
+// inlet into MM5400
+valve_close(26)
+wait(10)
+valve_open(25)
+masslynx_set_time_zero()
+
+
+proceed_script(finHe4)
+
+run_script(msr_He4_peaksearch.s54)
+stop_and_wait(scanHe4)
+
+// measure He4 signal on Faraday
+repeat(300)
+masslynx_set_magnet(He4F-0.05)
+wait(1)
+masslynx_set_magnet(He4F-0.025)
+wait(1)
+masslynx_read_signal_vs_time(PEAK;He4F;F;2000;1000;0)->measureplot(He4F)
+repeat_end()
+
+valve_close(25)
+
+// pump MM5400 and FC inlet
+valve_open(26)
+valve_open(28)
+wait(180)
+close_plot(measureplot)
+
+
+
+
+
+//*******************************
+//******** HeFC 1 Split ********
+//*******************************
+
+//close fastcal inlet area
+valve_close(28)
+valve_close(25)
+valve_close(21)
+valve_close(22)
+
+//set sample info for data-logfile name
+sample_number()
+sample_type(FHe_1split)
+
+open_plot(measureplot;He3M;He4F)
+plot_x_label(measureplot;time)
+plot_y_label(measureplot;signal)
+plot_y_type(measureplot;relative)
+
+//Inlet of He FC pipette
+wait(2)
+pip(4;1)
+wait(20)
+
+//Do 1 split from volumes of V23&24
+valve_close(24)
+valve_close(23)
+valve_open(28)
+wait(30)
+valve_close(28)
+valve_open(24)
+valve_open(23)
+wait(30)
+
+//Inlet into MM5400
+valve_close(26)
+wait(10)
+valve_open(25)
+masslynx_set_time_zero()
+
+proceed_script(finHe4)
+
+run_script(msr_He4_peaksearch.s54)
+stop_and_wait(scanHe4)
+
+// measure He4 signal on Faraday
+repeat(300)
+masslynx_set_magnet(He4F-0.05)
+wait(1)
+masslynx_set_magnet(He4F-0.025)
+wait(1)
+masslynx_read_signal_vs_time(PEAK;He4F;F;2000;1000;0)->measureplot(He4F)
+repeat_end()
+
+valve_close(25)
+
+// pump MM5400 und Einlass
+valve_open(26)
+valve_open(28)
+wait(180)
+close_plot(measureplot)
+
+
+
+
+
+//*******************************
+//******** HeFC 2 Splits ********
+//*******************************
+
+//close fastcal inlet area
+valve_close(28)
+valve_close(25)
+valve_close(21)
+valve_close(22)
+
+//set sample info for data-logfile name
+sample_number()
+sample_type(FHe_2splits)
+
+open_plot(measureplot;He3M;He4F)
+plot_x_label(measureplot;time)
+plot_y_label(measureplot;signal)
+plot_y_type(measureplot;relative)
+
+//Inlet of He FC pipette
+wait(2)
+pip(4;1)
+wait(20)
+
+//Do 2 splits from volumes of V23&24
+repeat(1)
+valve_close(24)
+valve_close(23)
+valve_open(28)
+wait(30)
+valve_close(28)
+valve_open(24)
+valve_open(23)
+wait(30)
+repeat_end()
+
+//Inlet into MM5400
+valve_close(26)
+wait(10)
+valve_open(25)
+masslynx_set_time_zero()
+
+proceed_script(finHe4)
+
+run_script(msr_He4_peaksearch.s54)
+stop_and_wait(scanHe4)
+
+// measure He4 signal on Faraday
+repeat(300)
+masslynx_set_magnet(He4F-0.05)
+wait(1)
+masslynx_set_magnet(He4F-0.025)
+wait(1)
+masslynx_read_signal_vs_time(PEAK;He4F;F;2000;1000;0)->measureplot(He4F)
+repeat_end()
+
+valve_close(25)
+
+// pump MM5400 und Einlass
+valve_open(26)
+valve_open(28)
+wait(180)
+close_plot(measureplot)
+
+
+
+//*******************************
+//******** HeFC 3 Splits ********
+//*******************************
+
+//close fastcal inlet area
+valve_close(28)
+valve_close(25)
+valve_close(21)
+valve_close(22)
+
+//set sample info for data-logfile name
+sample_number()
+sample_type(FHe_3splits)
+
+open_plot(measureplot;He3M;He4F)
+plot_x_label(measureplot;time)
+plot_y_label(measureplot;signal)
+plot_y_type(measureplot;relative)
+
+//Inlet of He FC pipette
+wait(2)
+pip(4;1)
+wait(20)
+
+//Do 3 splits from volumes of V23&24
+repeat(2)
+valve_close(24)
+valve_close(23)
+valve_open(28)
+wait(30)
+valve_close(28)
+valve_open(24)
+valve_open(23)
+wait(30)
+repeat_end()
+
+//Inlet into MM5400
+valve_close(26)
+wait(10)
+valve_open(25)
+masslynx_set_time_zero()
+
+proceed_script(finHe4)
+
+run_script(msr_He4_peaksearch.s54)
+stop_and_wait(scanHe4)
+
+// measure He4 signal on Faraday
+repeat(300)
+masslynx_set_magnet(He4F-0.05)
+wait(1)
+masslynx_set_magnet(He4F-0.025)
+wait(1)
+masslynx_read_signal_vs_time(PEAK;He4F;F;2000;1000;0)->measureplot(He4F)
+repeat_end()
+
+valve_close(25)
+
+// pump MM5400 und Einlass
+valve_open(26)
+valve_open(28)
+wait(180)
+close_plot(measureplot)
+
+
+
+//*******************************
+//******** HeFC 4 Splits ********
+//*******************************
+
+//close fastcal inlet area
+valve_close(28)
+valve_close(25)
+valve_close(21)
+valve_close(22)
+
+//set sample info for data-logfile name
+sample_number()
+sample_type(FHe_4splits)
+
+open_plot(measureplot;He3M;He4F)
+plot_x_label(measureplot;time)
+plot_y_label(measureplot;signal)
+plot_y_type(measureplot;relative)
+
+//Inlet of He FC pipette
+wait(2)
+pip(4;1)
+wait(20)
+
+//Do 4 splits from volumes of V23&24
+repeat(3)
+valve_close(24)
+valve_close(23)
+valve_open(28)
+wait(30)
+valve_close(28)
+valve_open(24)
+valve_open(23)
+wait(30)
+repeat_end()
+
+//Inlet into MM5400
+valve_close(26)
+wait(10)
+valve_open(25)
+masslynx_set_time_zero()
+
+proceed_script(finHe4)
+
+run_script(msr_He4_peaksearch.s54)
+stop_and_wait(scanHe4)
+
+// measure He4 signal on Faraday
+repeat(300)
+masslynx_set_magnet(He4F-0.05)
+wait(1)
+masslynx_set_magnet(He4F-0.025)
+wait(1)
+masslynx_read_signal_vs_time(PEAK;He4F;F;2000;1000;0)->measureplot(He4F)
+repeat_end()
+
+valve_close(25)
+
+// pump MM5400 und Einlass
+valve_open(26)
+valve_open(28)
+wait(180)
+close_plot(measureplot)
+
+
+
+
+//*******************************
+//******** HeFC 5 Splits ********
+//*******************************
+
+//close fastcal inlet area
+valve_close(28)
+valve_close(25)
+valve_close(21)
+valve_close(22)
+
+//set sample info for data-logfile name
+sample_number()
+sample_type(FHe_5splits)
+
+open_plot(measureplot;He3M;He4F)
+plot_x_label(measureplot;time)
+plot_y_label(measureplot;signal)
+plot_y_type(measureplot;relative)
+
+//Inlet of He FC pipette
+wait(2)
+pip(4;1)
+wait(20)
+
+//Do 5 splits from volumes of V23&24
+repeat(4)
+valve_close(24)
+valve_close(23)
+valve_open(28)
+wait(30)
+valve_close(28)
+valve_open(24)
+valve_open(23)
+wait(30)
+repeat_end()
+
+//Inlet into MM5400
+valve_close(26)
+wait(10)
+valve_open(25)
+masslynx_set_time_zero()
+
+proceed_script(finHe4)
+
+run_script(msr_He4_peaksearch.s54)
+stop_and_wait(scanHe4)
+
+// measure He4 signal on Faraday
+repeat(300)
+masslynx_set_magnet(He4F-0.05)
+wait(1)
+masslynx_set_magnet(He4F-0.025)
+wait(1)
+masslynx_read_signal_vs_time(PEAK;He4F;F;2000;1000;0)->measureplot(He4F)
+repeat_end()
+
+valve_close(25)
+
+// pump MM5400 und Einlass
+valve_open(26)
+valve_open(28)
+wait(180)
+close_plot(measureplot)
+
+
+
+
+//*******************************
+//******** HeFC 6 Splits ********
+//*******************************
+
+//close fastcal inlet area
+valve_close(28)
+valve_close(25)
+valve_close(21)
+valve_close(22)
+
+//set sample info for data-logfile name
+sample_number()
+sample_type(FHe_6splits)
+
+open_plot(measureplot;He3M;He4F)
+plot_x_label(measureplot;time)
+plot_y_label(measureplot;signal)
+plot_y_type(measureplot;relative)
+
+//Inlet of He FC pipette
+wait(2)
+pip(4;1)
+wait(20)
+
+//Do 6 splits from volumes of V23&24
+repeat(5)
+valve_close(24)
+valve_close(23)
+valve_open(28)
+wait(30)
+valve_close(28)
+valve_open(24)
+valve_open(23)
+wait(30)
+repeat_end()
+
+//Inlet into MM5400
+valve_close(26)
+wait(10)
+valve_open(25)
+masslynx_set_time_zero()
+
+proceed_script(finHe4)
+
+run_script(msr_He4_peaksearch.s54)
+stop_and_wait(scanHe4)
+
+// measure He4 signal on Faraday
+repeat(300)
+masslynx_set_magnet(He4F-0.05)
+wait(1)
+masslynx_set_magnet(He4F-0.025)
+wait(1)
+masslynx_read_signal_vs_time(PEAK;He4F;F;2000;1000;0)->measureplot(He4F)
+repeat_end()
+
+valve_close(25)
+
+// pump MM5400 und Einlass
+valve_open(26)
+valve_open(28)
+wait(180)
+close_plot(measureplot)
+
+
+
+
+
+//*******************************
+//******** HeFC 7 Splits ********
+//*******************************
+
+//close fastcal inlet area
+valve_close(28)
+valve_close(25)
+valve_close(21)
+valve_close(22)
+
+//set sample info for data-logfile name
+sample_number()
+sample_type(FHe_7splits)
+
+open_plot(measureplot;He3M;He4F)
+plot_x_label(measureplot;time)
+plot_y_label(measureplot;signal)
+plot_y_type(measureplot;relative)
+
+//Inlet of He FC pipette
+wait(2)
+pip(4;1)
+wait(20)
+
+//Do 7 splits from volumes of V23&24
+repeat(6)
+valve_close(24)
+valve_close(23)
+valve_open(28)
+wait(30)
+valve_close(28)
+valve_open(24)
+valve_open(23)
+wait(30)
+repeat_end()
+
+//Inlet into MM5400
+valve_close(26)
+wait(10)
+valve_open(25)
+masslynx_set_time_zero()
+
+proceed_script(finHe4)
+
+run_script(msr_He4_peaksearch.s54)
+stop_and_wait(scanHe4)
+
+// measure He4 signal on Faraday
+repeat(300)
+masslynx_set_magnet(He4F-0.05)
+wait(1)
+masslynx_set_magnet(He4F-0.025)
+wait(1)
+masslynx_read_signal_vs_time(PEAK;He4F;F;2000;1000;0)->measureplot(He4F)
+repeat_end()
+
+valve_close(25)
+
+// pump MM5400 und Einlass
+valve_open(26)
+valve_open(28)
+wait(180)
+close_plot(measureplot)
+
+
+
+
+
+
+// +++ set valves to initial condition ++++++++++++++
+display(pump all...)
+run_script(valves_start.s54)
+stop_and_wait(valves_start)
+wait(5)
+
+// indicate that next sample can be measured
+sample_prep_finished()
+close_script()

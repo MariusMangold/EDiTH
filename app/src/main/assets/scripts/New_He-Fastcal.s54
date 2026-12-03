@@ -1,0 +1,164 @@
+// Create new He Fastcal
+// 2014/04/15 Tillmann
+
+// A 2 to 4 litre volume of air is connected to the air sample inlet, at V1. 
+// To get rid of most of the permanent gases before they reach the PGF,
+// the air is cleaned by about 15 g of activated charcoal at liquid nitrogen temperture
+// (avtivate the charcoal beforehand in boiling water for about 1h!).
+
+// The script may be enhanced to create a new Ne fastcal from the same air volume after 
+// He is in its fastcal volume. However, it has not been tested yet if 4L are not too much gas 
+// (according to Ronny, both, He and Ne, fastcals are produced from only 2L air).
+
+// Caution: After the freezing process the PGF contains too much gas than the turbo pump can handle.
+// When heating and cleaning the PGF use the scroll pump first! You must NOT heat the PGF without pumping,
+// the pressure will exceed 1 bar!
+
+
+display(checking valves...)
+run_script(CheckValves.s54)
+stop_and_wait(CheckValves)
+
+run_script(isotope_masses.s54)
+
+//+++ set some internal counters ++++++++++++++
+He_dilution(0)
+Ne_dilution(0)
+reset_counter_pip3()
+
+
+// +++ start conditions of valves and temperatures ++++++++++++++
+display(set valves to start conditions...)
+run_script(valves_start.s54)
+cryo_setpoint(2;25)
+cryo_setpoint(1;8)
+stop_and_wait(valves_start)
+
+// +++ expand Cal to line ++++++++++++++
+display(open Cal-pipette...)
+cryo_wait(2;25)
+wait(1)
+message(Charcoal trap at liquid nitrogen temperature?)
+valve_close(5)
+valve_close(4)
+valve_close(3)
+valve_close(2)
+valve_close(1)
+message(Now open air volume!)
+message(Open the FastCal volume and clean it ("Pipette durchschalten" -> press upper pipette button -> confirm by pressing "Return"))
+
+// time for the permanent gases to react with the activated charcoal
+
+wait(3600)
+
+valve_open(1)
+
+
+// Sample to PGF
+valve_open(29)
+valve_open(5)
+valve_open(6)
+display(Sample -> PGF...)
+
+
+wait(3600) // maz  be reduced to 1200s, if the pressure at Pir2 does not change anymore
+
+// abgewandelte Stanley He-Ne-Freisetzung in PGF ++++++++++++
+cryo_wait(1;12)
+valve_open(8)
+run_script(cyclemagnet_for_He3.s54) // prepare the magnet for the following test messurement
+wait(300)
+run_script(cyclemagnet_for_He3.s54) // prepare the magnet for the following test messurement
+valve_close(8)
+valve_close(6)
+wait(2)
+cryo_setpoint(2;60) //ich verzichte auf cryo_wait, weil sonst die Einfrierzeiten unterschiedlich werden koennen
+wait(100)
+cryo_setpoint(2;25)
+wait(150)
+valve_open(6)
+wait(150)
+cryo_wait(2;25)
+valve_close(1)
+
+run_script(cyclemagnet_for_He3.s54) // prepare the magnet for the following test messurement
+
+// pump only upper line for better pressure
+valve_close(11)
+valve_close(20)
+
+// +++ Sample to KF ++++++++++++++
+
+display(Sample -> KF...)
+valve_open(8)
+// waiting time to trap gas to KF
+wait(1200)
+// gas is trapped to KF
+valve_close(8)
+
+run_script(cyclemagnet_for_He3.s54) // prepare the magnet for the following test messurement
+
+
+cryo_setpoint(1;35)
+wait(10)
+cryo_setpoint(1;42)
+display(heat up KF, PGF...)
+cryo_wait(1;42)
+wait(60)
+valve_open(4) // clean PGF
+
+// expand He to upper line
+
+valve_close(14)
+valve_close(15)
+valve_close(16)
+valve_close(10)
+valve_close(12)
+valve_close(13)
+
+valve_close(28)
+valve_close(24)
+wait(3)
+
+valve_open(9)
+wait(1)
+valve_open(22)
+
+run_script(cyclemagnet_for_He3.s54) // prepare the magnet for the following test messurement
+
+message(He-Fastcal Pipette open and clean?)
+
+wait(1200)
+
+run_script(cyclemagnet_for_He3.s54) // prepare the magnet for the following test messurement
+
+
+message(Now close the pipette (press upper pipette button). Done :-) )
+
+valve_close(22)
+valve_close(9)
+
+wait(2)
+valve_open(10)
+valve_open(28)
+valve_open(24)
+
+//Clean KF
+cryo_setpoint(1;312)
+cryo_wait(1;140)
+
+run_script(cyclemagnet_for_He3.s54) // prepare the magnet for the following test messurement
+
+valve_open(9)
+cryo_wait(1;310)
+cryo_setpoint(2;25)
+wait(500)
+valve_close(9)
+
+cryo_setpoint(1;8)
+
+run_script(cyclemagnet_for_He3.s54) // prepare the magnet for the following test messurement
+run_script(valves_start.s54)
+
+sample_prep_finished()
+close_script()

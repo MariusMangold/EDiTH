@@ -1,0 +1,54 @@
+//FastCal Ne
+//Laszlo, Ronny
+//30.01.08
+
+display(Wait for Pipette 3)
+stop_and_wait(pipetting)
+wait_for_komparator(6)
+// wait(120)   rausgenommen, da unnoetig 
+// +++ processing/measuring FNe ++++++++++++++
+display(processing FNe...)
+valve_close(24)
+valve_close(28)
+wait(2)
+pip(5;1)
+wait(90)
+
+// measure FNe
+// provide sample info
+sample_ID()
+sample_number()
+sample_type(FNe)
+
+// write additional SampleInfo
+run_script(StdInfo5_1time.s54)
+wait(5)
+
+//(inlet FNe)
+display(inlet FNe...)
+valve_close(26)
+wait(5)
+valve_open(25)
+masslynx_set_time_zero()
+
+// first part of inlet time
+wait(60)
+
+// start measure script
+run_script(msr_Ne.S54)
+
+// second part of inlet time
+wait(90)
+
+valve_close(25)
+wait(2)
+
+display(measure FNe...) 
+
+// clean inlet to MM5400
+valve_open(28)
+wait(300)
+
+proceed_script(FNe)
+
+close_script()

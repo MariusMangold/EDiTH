@@ -1,0 +1,41 @@
+//(set valves to start conditions)
+//(30.03.10)
+
+// first part of the line
+//valve_close(1)
+//valve_close(2)
+valve_open(4)
+valve_open(5)
+// PGF
+valve_close(6)
+valve_close(7)
+valve_close(27)
+// KF
+valve_close(8)
+valve_close(9)
+// upper line
+valve_open(10)
+valve_open(12)
+valve_open(13)
+valve_open(14)
+valve_open(15)
+valve_open(16)
+valve_close(17)
+valve_close(22) 
+// lower line
+valve_open(11)
+valve_open(19)
+valve_open(20)
+valve_close(21) 
+valve_close(18)
+// Inlet part
+valve_open(28) 
+valve_open(23) 
+valve_open(24)
+valve_close(25) 
+// open pipette 3 for pumping
+pip3_open()
+// open valve 26 if IonVantage is idle
+run_script(open26.s54) 
+proceed_script(valves_start)
+close_script()

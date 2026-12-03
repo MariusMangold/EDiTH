@@ -1,0 +1,43 @@
+//(isotope_masses.s54)
+//(Infos about isotope masses)
+//(06.12.2022 Edith Engelhardt)
+
+// +++ assign isotope names and masses ++++++++++++++
+
+assign_isotope_mass(He4F;3.99)
+assign_isotope_mass(He3M;3.041) //auch aendern in msr_he_newmethod!!! und ggf. in test_He3_stability Skripten 
+assign_isotope_mass(Ne20F;20.05)
+assign_isotope_mass(Ne21M;21.32) //alt
+assign_isotope_mass(Ne22F;22.05)
+assign_isotope_mass(Ar36F;36.00)
+assign_isotope_mass(Ar36M;36.55) //alt
+assign_isotope_mass(Ar38F;37.4129) //alt
+assign_isotope_mass(Ar38M;38.0322) //alt
+// assign_isotope_mass(Ar39M;38.98) 
+// assign_isotope_mass(Ar39F;38.98)
+assign_isotope_mass(Ar40F;39.96)
+assign_isotope_mass(Ar40X;39.96) //alt
+assign_isotope_mass(Ar40XKr;39.96) //alt
+assign_isotope_mass(Ar40XXe;39.96) //alt
+assign_isotope_mass(Kr78M;78.17) //alt
+assign_isotope_mass(Kr80M;80.06) //alt
+assign_isotope_mass(Kr81M;81.23) //alt
+assign_isotope_mass(Kr82M;82.10) //alt
+assign_isotope_mass(Kr83M;83.13) //alt
+assign_isotope_mass(Kr84M;84.35)
+assign_isotope_mass(Kr86M;86.17) //alt
+assign_isotope_mass(Xe128M;128.27) //alt
+assign_isotope_mass(Xe129M;129.11) //alt
+assign_isotope_mass(Xe130M;130.15) //alt
+assign_isotope_mass(Xe131M;131.10) //alt
+assign_isotope_mass(Xe132M;134.20) 
+assign_isotope_mass(Xe134M;134.11) //alt
+assign_isotope_mass(Xe136M;136.07) //alt
+
+assign_isotope_mass(Ar;37)
+assign_isotope_mass(Kr;81)
+assign_isotope_mass(Xe;131)
+
+assign_isotope_mass(N2F;28.4) // Stickstoff fuer Testlauf 2018-01-19 FF
+
+close_script()

@@ -1,0 +1,557 @@
+// Test script for long term stability of Kr fastcal
+// Inlet order: 3FCs (0 splits), 2 FCs (0 splits), 1 FC (1-4 splits)
+// Use e.g. after filament change and new tuning
+// Edith Engelhardt
+// 25.10.23
+
+
+// +++ check all valves ++++++++++++++
+display(checking valves...)
+run_script(CheckValves.s54)
+stop_and_wait(CheckValves)
+
+run_script(isotope_masses.s54) 
+
+//pump MM5400
+valve_open(26)
+
+// +++ load Tunefile and wait to stabelize ++++++++++++++
+masslynx_load_tunefile(c:\IonVantage Projects\Laci.PRO\ACQUDB\krxecurrent.IPR)
+
+run_script(cyclemagnet_ak_mw.s54)
+
+// +++ start conditions of valves and temperatures ++++++++++++++
+display(set valves to start conditions...)
+run_script(valves_start.s54)
+stop_and_wait(valves_start)
+
+
+
+//*******************************
+//******** Kr 3 FCs, 0 Splits ****
+//*******************************
+
+// close fastcal inlet area
+valve_close(28)
+valve_close(25)
+valve_close(21)
+valve_close(22)
+
+//set sample info for data-logfile name
+sample_number()
+sample_type(3FKr_0splits)
+
+open_plot(measureplot;Xe132M;Kr84M)
+plot_x_label(measureplot;time)
+plot_y_label(measureplot;signal)
+plot_y_type(measureplot;relative)
+
+// inlet of 3 Kr FC pipettes
+wait(2)
+pip(6;3)
+wait(20)
+
+
+// inlet into MM5400
+valve_close(26)
+wait(10)
+valve_open(25)
+masslynx_set_time_zero()
+
+run_script(msr_Kr84_peaksearch.s54)
+stop_and_wait(scanKr84)
+
+masslynx_set_magnet(Kr84M-0.3)
+wait(1)
+masslynx_set_magnet(Kr84M-0.2)
+wait(1)
+masslynx_set_magnet(Kr84M-0.1)
+wait(1)
+masslynx_set_magnet(Kr84M)
+wait(60)
+
+// measure Kr84 signal on Faraday
+repeat(100)
+masslynx_set_magnet(Kr84M-0.3)
+wait(1)
+masslynx_set_magnet(Kr84M-0.2)
+wait(1)
+masslynx_set_magnet(Kr84M-0.1)
+wait(1)
+masslynx_read_signal_vs_time(PEAK;Kr84M;M;15000;1000;2)->measureplot(Kr84M)
+wait(5)
+repeat_end()
+
+valve_close(25)
+
+// pump MM5400 and FC inlet
+valve_open(26)
+valve_open(28)
+wait(180)
+close_plot(measureplot)
+
+
+
+
+//*******************************
+//******** Kr 2 FCs, 0 Splits ****
+//*******************************
+
+// close fastcal inlet area
+valve_close(28)
+valve_close(25)
+valve_close(21)
+valve_close(22)
+
+//set sample info for data-logfile name
+sample_number()
+sample_type(2FKr_0splits)
+
+open_plot(measureplot;Xe132M;Kr84M)
+plot_x_label(measureplot;time)
+plot_y_label(measureplot;signal)
+plot_y_type(measureplot;relative)
+
+// inlet of 2 Kr FC pipettes
+wait(2)
+pip(6;2)
+wait(20)
+
+
+// inlet into MM5400
+valve_close(26)
+wait(10)
+valve_open(25)
+masslynx_set_time_zero()
+
+run_script(msr_Kr84_peaksearch.s54)
+stop_and_wait(scanKr84)
+
+masslynx_set_magnet(Kr84M-0.3)
+wait(1)
+masslynx_set_magnet(Kr84M-0.2)
+wait(1)
+masslynx_set_magnet(Kr84M-0.1)
+wait(1)
+masslynx_set_magnet(Kr84M)
+wait(60)
+
+// measure Kr84 signal on Faraday
+repeat(100)
+masslynx_set_magnet(Kr84M-0.3)
+wait(1)
+masslynx_set_magnet(Kr84M-0.2)
+wait(1)
+masslynx_set_magnet(Kr84M-0.1)
+wait(1)
+masslynx_read_signal_vs_time(PEAK;Kr84M;M;15000;1000;2)->measureplot(Kr84M)
+wait(5)
+repeat_end()
+
+valve_close(25)
+
+// pump MM5400 and FC inlet
+valve_open(26)
+valve_open(28)
+wait(180)
+close_plot(measureplot)
+
+
+
+
+
+
+
+
+//*******************************
+//******** Kr 1 FC, 0 Splits *****
+//*******************************
+
+// close fastcal inlet area
+valve_close(28)
+valve_close(25)
+valve_close(21)
+valve_close(22)
+
+//set sample info for data-logfile name
+sample_number()
+sample_type(FKr_0splits)
+
+open_plot(measureplot;Xe132M;Kr84M)
+plot_x_label(measureplot;time)
+plot_y_label(measureplot;signal)
+plot_y_type(measureplot;relative)
+
+// inlet of 1 Kr FC pipette
+wait(2)
+pip(6;1)
+wait(20)
+
+// inlet into MM5400
+valve_close(26)
+wait(10)
+valve_open(25)
+masslynx_set_time_zero()
+
+run_script(msr_Kr84_peaksearch.s54)
+stop_and_wait(scanKr84)
+
+masslynx_set_magnet(Kr84M-0.3)
+wait(1)
+masslynx_set_magnet(Kr84M-0.2)
+wait(1)
+masslynx_set_magnet(Kr84M-0.1)
+wait(1)
+masslynx_set_magnet(Kr84M)
+wait(60)
+
+// measure Kr84 signal on Faraday
+repeat(100)
+masslynx_set_magnet(Kr84M-0.3)
+wait(1)
+masslynx_set_magnet(Kr84M-0.2)
+wait(1)
+masslynx_set_magnet(Kr84M-0.1)
+wait(1)
+masslynx_read_signal_vs_time(PEAK;Kr84M;M;15000;1000;2)->measureplot(Kr84M)
+wait(5)
+repeat_end()
+
+valve_close(25)
+
+// pump MM5400 and FC inlet
+valve_open(26)
+valve_open(28)
+wait(180)
+close_plot(measureplot)
+
+
+
+
+
+//*******************************
+//******** Kr 1 FC, 1 Split *****
+//*******************************
+
+// close fastcal inlet area
+valve_close(28)
+valve_close(25)
+valve_close(21)
+valve_close(22)
+
+//set sample info for data-logfile name
+sample_number()
+sample_type(FKr_1split)
+
+open_plot(measureplot;Xe132M;Kr84M)
+plot_x_label(measureplot;time)
+plot_y_label(measureplot;signal)
+plot_y_type(measureplot;relative)
+
+// inlet of 1 Kr FC pipette
+wait(2)
+pip(6;1)
+wait(20)
+
+//Do 1 split from volumes of V23&24
+valve_close(24)
+valve_close(23)
+valve_open(28)
+wait(30)
+valve_close(28)
+valve_open(24)
+valve_open(23)
+wait(30)
+
+// inlet into MM5400
+valve_close(26)
+wait(10)
+valve_open(25)
+masslynx_set_time_zero()
+
+run_script(msr_Kr84_peaksearch.s54)
+stop_and_wait(scanKr84)
+wait(1)
+
+masslynx_set_magnet(Kr84M-0.3)
+wait(1)
+masslynx_set_magnet(Kr84M-0.2)
+wait(1)
+masslynx_set_magnet(Kr84M-0.1)
+wait(1)
+masslynx_set_magnet(Kr84M)
+wait(60)
+
+// measure Kr84 signal on Multiplier
+repeat(100)
+masslynx_set_magnet(Kr84M-0.3)
+wait(1)
+masslynx_set_magnet(Kr84M-0.2)
+wait(1)
+masslynx_set_magnet(Kr84M-0.1)
+wait(1)
+masslynx_read_signal_vs_time(PEAK;Kr84M;M;15000;1000;2)->measureplot(Kr84M)
+wait(5)
+repeat_end()
+
+valve_close(25)
+
+// pump MM5400 and FC inlet
+valve_open(26)
+valve_open(28)
+wait(180)
+close_plot(measureplot)
+
+
+
+
+
+
+//*******************************
+//******** Kr 1 FC, 2 Splits ****
+//*******************************
+
+// close fastcal inlet area
+valve_close(28)
+valve_close(25)
+valve_close(21)
+valve_close(22)
+
+//set sample info for data-logfile name
+sample_number()
+sample_type(FKr_2splits)
+
+open_plot(measureplot;Xe132M;Kr84M)
+plot_x_label(measureplot;time)
+plot_y_label(measureplot;signal)
+plot_y_type(measureplot;relative)
+
+// inlet 1 of Kr FC pipette
+wait(2)
+pip(6;1)
+wait(20)
+
+//Do 2 splits from volumes of V23&24
+repeat(1)
+valve_close(24)
+valve_close(23)
+valve_open(28)
+wait(30)
+valve_close(28)
+valve_open(24)
+valve_open(23)
+wait(30)
+repeat_end()
+
+// inlet into MM5400
+valve_close(26)
+wait(10)
+valve_open(25)
+masslynx_set_time_zero()
+
+run_script(msr_Kr84_peaksearch.s54)
+stop_and_wait(scanKr84)
+wait(1)
+
+masslynx_set_magnet(Kr84M-0.3)
+wait(1)
+masslynx_set_magnet(Kr84M-0.2)
+wait(1)
+masslynx_set_magnet(Kr84M-0.1)
+wait(1)
+masslynx_set_magnet(Kr84M)
+wait(60)
+
+// measure Kr84 signal on Multiplier
+repeat(100)
+masslynx_set_magnet(Kr84M-0.3)
+wait(1)
+masslynx_set_magnet(Kr84M-0.2)
+wait(1)
+masslynx_set_magnet(Kr84M-0.1)
+wait(1)
+masslynx_read_signal_vs_time(PEAK;Kr84M;M;15000;1000;2)->measureplot(Kr84M)
+wait(5)
+repeat_end()
+
+valve_close(25)
+
+// pump MM5400 and FC inlet
+valve_open(26)
+valve_open(28)
+wait(180)
+close_plot(measureplot)
+
+
+
+
+
+//*******************************
+//******** Kr 1 FC, 3 Splits ****
+//*******************************
+
+// close fastcal inlet area
+valve_close(28)
+valve_close(25)
+valve_close(21)
+valve_close(22)
+
+//set sample info for data-logfile name
+sample_number()
+sample_type(FKr_3splits)
+
+open_plot(measureplot;Xe132M;Kr84M)
+plot_x_label(measureplot;time)
+plot_y_label(measureplot;signal)
+plot_y_type(measureplot;relative)
+
+// inlet 1 of Kr FC pipette
+wait(2)
+pip(6;1)
+wait(20)
+
+//Do 3 splits from volumes of V23&24
+repeat(2)
+valve_close(24)
+valve_close(23)
+valve_open(28)
+wait(30)
+valve_close(28)
+valve_open(24)
+valve_open(23)
+wait(30)
+repeat_end()
+
+// inlet into MM5400
+valve_close(26)
+wait(10)
+valve_open(25)
+masslynx_set_time_zero()
+
+run_script(msr_Kr84_peaksearch.s54)
+stop_and_wait(scanKr84)
+wait(1)
+
+masslynx_set_magnet(Kr84M-0.3)
+wait(1)
+masslynx_set_magnet(Kr84M-0.2)
+wait(1)
+masslynx_set_magnet(Kr84M-0.1)
+wait(1)
+masslynx_set_magnet(Kr84M)
+wait(60)
+
+// measure Kr84 signal on Multiplier
+repeat(100)
+masslynx_set_magnet(Kr84M-0.3)
+wait(1)
+masslynx_set_magnet(Kr84M-0.2)
+wait(1)
+masslynx_set_magnet(Kr84M-0.1)
+wait(1)
+masslynx_read_signal_vs_time(PEAK;Kr84M;M;15000;1000;2)->measureplot(Kr84M)
+wait(5)
+repeat_end()
+
+valve_close(25)
+
+// pump MM5400 and FC inlet
+valve_open(26)
+valve_open(28)
+wait(180)
+close_plot(measureplot)
+
+
+
+
+
+
+//*******************************
+//******** Kr 1 FC, 4 Splits ****
+//*******************************
+
+// close fastcal inlet area
+valve_close(28)
+valve_close(25)
+valve_close(21)
+valve_close(22)
+
+//set sample info for data-logfile name
+sample_number()
+sample_type(FKr_4splits)
+
+open_plot(measureplot;Xe132M;Kr84M)
+plot_x_label(measureplot;time)
+plot_y_label(measureplot;signal)
+plot_y_type(measureplot;relative)
+
+// inlet of 1 Kr FC pipette
+wait(2)
+pip(6;1)
+wait(20)
+
+//Do 4 splits from volumes of V23&24
+repeat(3)
+valve_close(24)
+valve_close(23)
+valve_open(28)
+wait(30)
+valve_close(28)
+valve_open(24)
+valve_open(23)
+wait(30)
+repeat_end()
+
+// inlet into MM5400
+valve_close(26)
+wait(10)
+valve_open(25)
+masslynx_set_time_zero()
+
+run_script(msr_Kr84_peaksearch.s54)
+stop_and_wait(scanKr84)
+wait(1)
+
+masslynx_set_magnet(Kr84M-0.3)
+wait(1)
+masslynx_set_magnet(Kr84M-0.2)
+wait(1)
+masslynx_set_magnet(Kr84M-0.1)
+wait(1)
+masslynx_set_magnet(Kr84M)
+wait(60)
+
+// measure Kr84 signal on Multiplier
+repeat(100)
+masslynx_set_magnet(Kr84M-0.3)
+wait(1)
+masslynx_set_magnet(Kr84M-0.2)
+wait(1)
+masslynx_set_magnet(Kr84M-0.1)
+wait(1)
+masslynx_read_signal_vs_time(PEAK;Kr84M;M;15000;1000;2)->measureplot(Kr84M)
+wait(5)
+repeat_end()
+
+valve_close(25)
+
+// pump MM5400 and FC inlet
+valve_open(26)
+valve_open(28)
+wait(180)
+close_plot(measureplot)
+
+
+
+
+
+
+// +++ set valves to initial condition ++++++++++++++
+display(pump all...)
+run_script(valves_start.s54)
+stop_and_wait(valves_start)
+wait(5)
+
+// indicate that next sample can be measured
+sample_prep_finished()
+close_script()

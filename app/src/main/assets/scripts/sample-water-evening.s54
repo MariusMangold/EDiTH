@@ -1,0 +1,534 @@
+//new script new method complete analysis of one water sample
+//Martin Wieser
+// Angepasst: He4-Einlass fuer FastCal und Sample in He-newmethod eingebaut, statt jeweils in FHe-1time und Hauptskript
+// Ziel: Skripthaenger bei stop_and_wait(He4ready) in Hauptskript verhindern (Simon Mayer, Florian Freundt)
+// 25.02.14
+
+// +++ check all valves ++++++++++++++
+display(checking valves...)
+run_script(CheckValves.s54)
+stop_and_wait(CheckValves)
+
+run_script(isotope_masses.s54)
+
+//+++ set some internal counters ++++++++++++++
+He_dilution(0)
+Ne_dilution(0)
+reset_counter_pip3()
+
+// +++ load tunefile for 3He to masslynx ++++++++++++++
+masslynx_load_tunefile(c:\IonVantage Projects\Laci.PRO\ACQUDB\helium3current.IPR)
+
+// +++ precycling for better He3 ++++++++++++++
+run_script(cyclemagnet_for_He3.s54)
+
+// +++ start conditions of valves and temperatures ++++++++++++++
+display(set valves to start conditions...)
+run_script(valves_start.s54)
+cryo_setpoint(2;25)
+cryo_setpoint(1;8)
+stop_and_wait(valves_start)
+
+// +++ expand Cal to line ++++++++++++++
+display(open Cal-pipette...)
+cryo_wait(2;25)
+wait(1)
+message(Pressure good? Note Pir1 and Pen1. Then press OK!)
+valve_close(5)
+valve_close(4)
+valve_close(2)
+valve_close(1)
+message(Now open sample manually and start stirring!)
+message(Ready to open Valve 6?)
+display(check Pirani at inlet)
+wait(1)
+valve_open(2)
+display(check pressure at Pir2!!!)
+
+// Sample to PGF
+valve_open(29)
+valve_open(5)
+valve_open(6)
+display(Sample -> PGF...)
+
+wait(600)
+
+// +++ run FHe ++++++++++++++
+// valve_close(24)
+run_script(FHe_1time.s54)
+
+wait(600)
+
+// abgewandelte Stanley He-Ne-Freisetzung in PGF ++++++++++++
+cryo_wait(1;10)
+valve_open(8)
+wait(300)
+valve_close(8)
+valve_close(6)
+wait(2)
+cryo_setpoint(2;60) //ich verzichte auf cryo_wait, weil sonst die Einfrierzeiten unterschiedlich werden koennen
+wait(100)
+cryo_setpoint(2;25)
+wait(150)
+valve_open(6)
+wait(150)
+cryo_wait(2;25)
+// valve_close(2) //nach hinten geschoben bis nach das zweite wait(1200) 
+
+// +++ Sample to KF ++++++++++++++
+
+display(Sample -> KF...)
+valve_open(8)
+// waiting time to trap gas to KF
+wait(1200)
+valve_close(8)
+valve_close(6)
+valve_close(29)
+valve_close(2)
+// gas is trapped to KF
+
+run_script(PGF_AKX56.s54)
+
+// +++ process SHe from KF ++++++++++++++
+cryo_setpoint(1;35)
+wait(10)
+cryo_setpoint(1;42)
+display(heat up KF, PGF...)
+cryo_wait(1;42)
+wait(60)
+// expand He to upper line
+valve_close(15)
+valve_close(16)
+valve_close(10)
+valve_close(13)
+wait(3)
+valve_open(9)
+wait(120)		//AKX ist grade zw. PGF und Split volume (900sec)
+valve_close(9)
+wait(2)
+valve_close(12)
+valve_close(14)
+
+// +++ check signal in Quad ++++++++++++++
+
+wait_for_komparator(6)
+valve_open(15)
+wait(60)
+valve_close(20)
+//repeat(5)
+rga_check_signal(a;4;5E-11;noSplit.s54;splitHe.s54)
+wait(2)
+stop_and_wait(split)
+//repeat_end()
+wait(5)
+
+// +++ expand SHe to inlet of MM5400 ++++++++++++++
+stop_and_wait(FHe_done)
+valve_open(12)
+valve_close(28)
+wait(2)
+valve_open(22)
+display(processing SHe...)
+wait(120)
+valve_close(22)
+wait(2)
+
+// ++ Pump SHe away from upper part ++++++++++++++
+valve_close(11)
+valve_close(20)
+wait(2)
+valve_open(10)
+valve_open(14)
+
+// +++ inlet and measure SHe ++++++++++++++
+// MM5400 ready?
+stop_and_wait(msr_He)
+
+valve_close(24)
+
+// provide sample info
+sample_ID()
+sample_number()
+sample_type(SHe)
+
+// write additional SampleInfo
+run_script(Info_watersample.s54)
+wait(5)
+
+// +++ do some peakjumps ++++++++++++++
+// switch multiplier protection
+masslynx_set_strobe(2;1)
+masslynx_set_magnet(He3M)
+wait(2)
+masslynx_set_magnet(He4F)
+wait(2)
+masslynx_set_magnet(He3M)
+wait(2)
+masslynx_set_magnet(He4F)
+wait(2)
+masslynx_set_magnet(He3M)
+wait(2)
+masslynx_set_magnet(He4F)
+// switch multiplier protection
+masslynx_set_strobe(2;0)
+
+// inlet SHe
+display(inlet SHe...)
+valve_close(26)
+wait(4)
+wait_for_komparator(6)
+valve_open(25)
+masslynx_set_time_zero()
+
+// start measure script during inlet
+display(measure SHe...)
+wait(20)
+run_script(msr_He_newmethod.s54)
+
+// inlet time
+wait(30)
+valve_close(25)
+
+wait(2)
+valve_open(24)
+
+stop_and_wait(finHe4)
+
+// clean inlet to MM5400
+valve_open(28)
+proceed_script(He_finished)
+wait(150)
+
+// ++ pump He out of the KF ++++++++++++++
+valve_close(12)
+valve_close(14)
+valve_open(10)
+valve_open(9)
+
+wait(300)
+valve_close(9)
+valve_open(14)
+valve_open(12)
+valve_close(10)
+//valve_open(11)   //ueberpruefen ob noch pgf->akxsplit expandiert
+
+// +++ wait for MM5400 ++++++++++++++
+display(waiting for SHe...)
+
+stop_and_wait(msr_He)
+
+valve_close(24)
+
+// +++ load Tunefile and wait to stabelize ++++++++++++++
+masslynx_load_tunefile(c:\IonVantage Projects\Laci.PRO\ACQUDB\necurrent.IPR)
+display(set new source tuning...)
+run_script(cyclemagnet_mass20.s54)
+
+// +++ start FNe ++++++++++++++
+run_script(FNe_1time.s54)
+
+// +++ prepare SNe, Heat KF ++++++++++++++
+wait(2)
+display(heating KF...)
+cryo_setpoint(1;90)
+cryo_wait(1;90)
+wait(80)
+valve_close(10)
+valve_close(15)
+wait(3)
+valve_open(9)
+display(expand SNe to line...)
+wait(180)
+valve_close(9)
+valve_close(14)
+valve_close(12)
+
+// +++ check signal in Quad ++++++++++++++
+wait_for_komparator(6)
+valve_open(15)
+wait(60)
+//repeat(2)
+rga_check_signal(a;20;2E-11;noSplit.s54;splitNe.s54)
+wait(2)
+stop_and_wait(split)
+//repeat_end()
+wait(5)
+
+valve_open(12)
+
+//+++ wait for FNe and cleaning the inlet ++++++++++++++
+stop_and_wait(FNe)
+
+
+// +++ inlet and measure SNe ++++++++++++++
+display(processing SNe...)
+valve_close(28)
+wait(2)
+valve_open(22)
+wait(180)
+valve_close(22)
+
+cryo_setpoint(1;180)
+valve_open(10)
+valve_open(14)
+valve_open(9)
+stop_and_wait(msr_Ne)
+
+// provide sample info
+sample_ID()
+sample_number()
+sample_type(SNe)
+
+// write additional SampleInfo
+run_script(Info_watersample.s54)
+wait(5)
+
+// inlet SNe
+display(inlet SNe...)
+valve_close(26)
+wait(4)
+wait_for_komparator(6)
+valve_open(25)
+masslynx_set_time_zero()
+
+// first part of inlet time
+wait(60)
+
+// start measure script during inlet
+display(measure SNe...)
+run_script(msr_Ne.S54)
+
+// second part of inlet time
+wait(90)
+
+valve_close(25)
+wait(2)
+// clean inlet to MM5400
+valve_open(28)
+valve_open(24)
+wait(60)
+
+// +++ wait to finish SNe and pump MM5400 ++++++++++++++
+stop_and_wait(msr_Ne)
+
+// +++ load Tunefile and wait to stabelize ++++++++++++++
+masslynx_load_tunefile(c:\IonVantage Projects\Laci.PRO\ACQUDB\krxecurrent.IPR)
+display(set new source tuning...)
+
+run_script(cyclemagnet_ak_mw.s54)
+
+// +++ prepare KF for next sample ++++++++++++++
+valve_close(9)
+wait(2)
+cryo_setpoint(1;8)
+
+run_script(cyclemagnet_ak_mw.s54)
+
+// +++ start FAKX  ++++++++++++++
+run_script(FAKX_1time_new.s54)
+
+stop_and_wait(FAKX)	//flag 1
+
+// clean inlet to MM5400	//flag 1
+valve_open(23)			//flag 1
+wait(5)				//flag 1
+valve_open(28)			//flag 1
+valve_open(24)			//flag 1
+
+stop_and_wait(pgf_akx)
+valve_close(6)
+valve_close(5)
+// valve_close(3)		//schaltet einlass auf turbo
+// wait(2)
+// valve_open(29)		//schaltet einlass auf turbo
+cryo_setpoint(2;140)
+wait(60)   //flag PGF habe diese Zeit stark reduziert (600 -> 60)
+
+//source flag 1
+
+// +++ inlet and measure SKX  ++++++++++++++
+
+cryo_wait(2;140)
+wait(100)
+valve_close(11)
+valve_open(7)					//flag_PGF
+wait(300)
+valve_close(7)					//flag_PGF
+cryo_setpoint(2;300)				//flag_PGF reicht die Zeit um die PGF sauberzukriegen?- von 280 auf 300 2016_10_09
+valve_open(4)					//flag_PGF
+valve_open(5)					//flag_PGF
+valve_open(6)					//flag_PGF
+wait_for_komparator(6)
+
+valve_close(24)
+valve_close(28)
+wait(2)
+valve_open(21)
+wait(420)	
+valve_close(21)
+run_script(cyclemagnet_x_mw.s54)
+run_script(test_ar_quad.s54)
+//valve_close(10)
+//valve_open(11)
+
+// measure CXe
+// provide sample info
+sample_ID()
+sample_number()
+sample_type(SKX)
+
+// write additional SampleInfo
+run_script(Info_watersample.s54)
+wait(5)
+masslynx_set_strobe(2;1)
+masslynx_set_magnet(Xe132M)
+// switch multiplier protection
+masslynx_set_strobe(2;0)
+wait(5)
+
+// inlet CXe
+display(measure CXe)
+wait(1)
+valve_close(26)
+wait(4)
+wait_for_komparator(6)
+stop_and_wait(Arlow)
+valve_open(25)
+masslynx_set_time_zero()
+
+// first part of inlet time
+wait(30)
+
+//start measure script during inlet
+run_script(msr_X.s54)
+
+// second part of inlet time
+wait(210)
+valve_close(25)
+
+wait(2)
+stop_and_wait(msr_halfX)
+valve_close(26)
+wait(4)
+wait_for_komparator(6)
+valve_open(25)
+masslynx_set_time_zero()
+wait(30)
+proceed_script(Xgas_in)
+
+wait(210)
+valve_close(25)
+wait(2)
+valve_open(28)
+valve_open(23)
+valve_open(24)
+
+//bereite SAr vor
+
+valve_close(18)
+valve_close(16)
+valve_close(11)
+
+
+pip(3;1)
+valve_open(20)
+
+valve_close(29)
+
+wait(600)
+cryo_setpoint(2;25)				//flag_PGF
+wait(100)
+valve_close(6)					//flag_PGF
+
+// AB JETZT TURBO SWITCH MOEGLICH
+
+stop_and_wait(msr_X)
+
+// valve_open(29)
+
+// +++ load Tunefile and wait to stabelize ++++++++++++++
+masslynx_load_tunefile(c:\IonVantage Projects\Laci.PRO\ACQUDB\argoncurrent.IPR)
+
+display(processing SAr...)
+valve_close(28)
+valve_close(24)
+wait(3)
+valve_open(21)
+wait(420)
+valve_close(21)
+
+// pump lower line		//no, Turbo2 pumps AKXsplit
+//wait(2)
+//valve_open(11)
+
+// split SAr
+valve_close(23)
+
+// measure SAr
+run_script(cyclemagnet_ak_mw.s54)
+wait(60)
+
+
+//provide sample info
+sample_ID()
+sample_number()
+sample_type(SAr)
+
+// write additional SampleInfo
+run_script(Info_watersample.s54)
+
+// inlet CAK
+display(inlet SAK...)
+valve_close(26)
+wait(4)
+wait_for_komparator(6)
+valve_open(25)
+masslynx_set_time_zero()
+
+//first part of inlet time
+wait(20)
+
+//start meaure script during inlet
+display(measure CAK...)
+run_script(msr_AK.s54)
+wait(200)
+valve_close(25)
+wait(2)
+// clean inlet to MM5400 and lower line
+valve_open(28)
+valve_open(23)
+valve_open(24)
+
+stop_and_wait(msr_AK)
+
+// +++ load tunefile for 3He to masslynx ++++++++++++++
+masslynx_load_tunefile(c:\IonVantage Projects\Laci.PRO\ACQUDB\helium3current.IPR)
+wait(2)
+
+display(measure SAr..., pump sample)
+
+valve_open(21)
+
+// +++ waiting time to clean AKX line ++++++++++++++
+wait(200) //geaendert von 600 auf 200
+valve_close(21)
+
+// clean inlet and lower line
+valve_open(19)
+valve_open(11)
+pip3_open()
+display(cleaning AKX...)
+
+wait(5)
+run_script(cyclemagnet_for_He3.s54)
+wait(200) //geaendert von 500 auf 200
+
+// +++ set valves to initial condition ++++++++++++++
+display(pump all...)
+run_script(valves_start.s54)
+stop_and_wait(valves_start)
+wait(5)
+
+// indicate that next sample can be measured
+sample_prep_finished()
+close_script()

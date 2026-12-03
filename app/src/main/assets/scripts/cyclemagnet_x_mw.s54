@@ -1,0 +1,71 @@
+//Cycles the magnet around mass 40
+//Ronny Friedrich 20.04.06
+
+//checks whether MM5400 has been finished
+masslynx_finished()
+
+//set multiplier protection
+
+
+
+//begin cycling
+
+masslynx_set_magnet(Kr84M-0.3)
+wait(1)
+masslynx_set_magnet(Kr84M-0.2)
+wait(1)
+masslynx_set_magnet(Kr84M-0.1)
+wait(1)
+masslynx_set_magnet(Kr84M-0.05)
+wait(1)
+masslynx_set_magnet(Kr84M)
+wait(1)
+masslynx_set_magnet(Xe132M-0.35)
+wait(1)
+masslynx_set_magnet(Xe132M-0.3)
+wait(1)
+masslynx_set_magnet(Xe132M-0.25)
+wait(1)
+masslynx_set_magnet(Xe132M-0.2)
+wait(1)
+masslynx_set_magnet(Xe132M-0.15)
+wait(1)
+masslynx_set_magnet(Xe132M-0.1)
+wait(1)
+masslynx_set_magnet(Xe132M-0.05)
+wait(1)
+masslynx_set_magnet(Xe132M)
+wait(1)
+//solange wir Ar im CX/FX messen muss das hier rausbleiben...
+//masslynx_set_magnet(Kr84M-0.3)
+//wait(1)
+//masslynx_set_magnet(Kr84M-0.2)
+//wait(1)
+//masslynx_set_magnet(Kr84M-0.1)
+//wait(1)
+///masslynx_set_magnet(Kr84M-0.05)
+//wait(1)
+//masslynx_set_magnet(Kr84M)
+//wait(1)
+//masslynx_set_magnet(Xe132M-0.35)
+//wait(1)
+//masslynx_set_magnet(Xe132M-0.3)
+//wait(1)
+//masslynx_set_magnet(Xe132M-0.25)
+//wait(1)
+//masslynx_set_magnet(Xe132M-0.2)
+//wait(1)
+//masslynx_set_magnet(Xe132M-0.15)
+//wait(1)
+//masslynx_set_magnet(Xe132M-0.1)
+//wait(1)
+//masslynx_set_magnet(Xe132M-0.05)
+//wait(1)
+//masslynx_set_magnet(Xe132M)
+
+//set multiplier protection
+masslynx_set_strobe(2;0)
+
+
+display(cycling finished...)
+close_script()

@@ -1,0 +1,171 @@
+// measure script all Xe isotopes
+// M. Wieser
+// 07.01.09
+
+// +++ log additional Wincalc stuff to logfile ++++++++++++++
+log_mm5400_message(EVENT CLOSURE -1)
+log_mm5400_message(EVENT INLET 0)
+log_mm5400_message(EVENT SEPARATION 0)
+
+// +++ scan and center peak ++++++++++++++
+
+
+// +++ do peakjump ++++++++++++++
+// switch multiplier protection
+//masslynx_set_strobe(2;1)
+//masslynx_set_magnet(Xe132M)
+//wait(5)
+// switch multiplier protection
+//masslynx_set_strobe(2;0)
+
+// +++ perform readings of Xe peak ++++++++++++++
+
+// open and setup plot
+// open_plot(measureplot;Xe132M;Kr84M;Ar40XKr)
+open_plot(measureplot;Xe132M;Kr84M)
+plot_x_label(measureplot;time)
+plot_y_label(measureplot;signal)
+plot_y_type(measureplot;relative)
+
+// measure peak
+run_script(msr_Xe132_peaksearch.s54)
+stop_and_wait(scanXe132)
+wait(1)
+
+masslynx_set_magnet(Xe132M-0.5)
+wait(2)
+masslynx_set_magnet(Xe132M-0.3)
+wait(2)
+masslynx_set_magnet(Xe132M-0.1)
+wait(1)
+masslynx_set_magnet(Xe132M-0.05)
+wait(1)
+masslynx_set_magnet(Xe132M)
+wait(2)
+repeat(14)
+masslynx_set_magnet(Xe132M-0.5)
+wait(2)
+masslynx_set_magnet(Xe132M-0.3)
+wait(2)
+masslynx_set_magnet(Xe132M-0.1)
+wait(1)
+masslynx_set_magnet(Xe132M-0.05)
+wait(1)
+masslynx_read_signal_vs_time(PEAK;Xe132M;M;23000;23000;2)->measureplot(Xe132M) 
+repeat_end()
+
+//run_script(msr_Ar40_peaksearch.s54)
+//stop_and_wait(scanAr40)
+//wait(1)
+// // open and setup plot
+//repeat(9)
+//masslynx_set_magnet(Ar40XXe)
+//wait(2)
+//masslynx_read_signal_vs_time(PEAK;Ar40XXe;F;1000;1000;0)->measureplot(Ar40XXe)
+//repeat_end()
+
+valve_open(26)
+wait(250)
+valve_close(26)
+proceed_script(msr_halfX)
+stop_and_wait(Xgas_in)
+wait(1)
+
+//neu! wg. Kont. neben Kr peak, Kr neu auf Ursprungswert zentrieren
+run_script(isotope_masses.s54) 
+run_script(msr_Kr84_peaksearch.s54)
+stop_and_wait(scanKr84)
+masslynx_set_magnet(Kr84M-0.3)
+wait(1)
+masslynx_set_magnet(Kr84M-0.2)
+wait(1)
+masslynx_set_magnet(Kr84M-0.1)
+wait(1)
+masslynx_set_magnet(Kr84M)
+wait(60)
+//masslynx_set_time_zero()
+repeat(14)
+masslynx_set_magnet(Kr84M-0.3)
+wait(1)
+masslynx_set_magnet(Kr84M-0.2)
+wait(1)
+masslynx_set_magnet(Kr84M-0.1)
+wait(1)
+masslynx_read_signal_vs_time(PEAK;Kr84M;M;15000;1000;2)->measureplot(Kr84M)
+wait(5)
+repeat_end()
+
+// run_script(msr_Ar40_peaksearch.s54)
+// stop_and_wait(scanAr40)
+// wait(1)
+// // open and setup plot
+// repeat(4)
+// masslynx_set_magnet(Ar40XKr)
+// wait(2)
+// masslynx_read_signal_vs_time(PEAK;Ar40XKr;F;1000;1000;0)->measureplot(Ar40XKr)
+// repeat_end()
+
+// log isotope name and centered masses
+log_mm5400(isotope_mass(Xe132M))
+//log_mm5400(isotope_mass(Ar40XXe))
+log_mm5400(isotope_mass(Kr84M))
+// log_mm5400(isotope_mass(Ar40XKr))
+
+// +++ measure ZERO without centering peak ++++++++++++++
+
+// open and setup plot
+// open_plot(measureplot;Xe132M;Kr84M;Ar40XKr)
+open_plot(zeroplot;Xe132M;Kr84M)
+plot_x_label(zeroplot;time)
+plot_y_label(zeroplot;signal)
+plot_y_type(zeroplot;relative)
+
+//measure ZERO Xe132M
+// tell WinCalc to compute mean values of ZEROs
+log_mm5400_message(average)
+masslynx_set_magnet(Xe132M-0.5)
+wait(2)
+repeat(5)
+masslynx_read_signal_vs_time(ZERO;Xe132M-0.5;M;1000;200;2)->zeroplot(Xe132M)
+repeat_end()
+//measure ZERO Kr84M
+// tell WinCalc to compute mean values of ZEROs
+log_mm5400_message(average)
+masslynx_set_magnet(Kr84M-0.5)
+wait(2)
+repeat(5)
+masslynx_read_signal_vs_time(ZERO;Kr84M-0.5;M;1000;200;2)->zeroplot(Kr84M)
+repeat_end()
+//// measure ZERO Ar40F
+//// tell WinCalc to compute mean values of ZEROs
+log_mm5400_message(average)
+//masslynx_set_magnet(Ar40XXe-0.5)
+//wait(2)
+//repeat(2)
+//masslynx_read_signal_vs_time(ZERO;Ar40XXe-0.5;F;1000;200;0)->zeroplot(Ar40XXe)
+//repeat_end()
+//// measure ZERO Ar40F
+//// tell WinCalc to compute mean values of ZEROs
+// log_mm5400_message(average)
+// masslynx_set_magnet(Ar40XKr-0.5)
+// wait(2)
+// repeat(2)
+// masslynx_read_signal_vs_time(ZERO;Ar40XKr-0.5;F;1000;200;0)->zeroplot(Ar40XKr)
+// repeat_end()
+
+close_plot(zeroplot)
+
+// tell WinCalc what to compute
+log_mm5400_message(regression Xe132M)
+//log_mm5400_message(regression Ar40XXe)
+log_mm5400_message(regression Kr84M)
+// log_mm5400_message(regression Ar40XKr)
+
+// pump mm5400
+valve_open(26)
+//wait(360)
+
+close_plot(measureplot)
+
+proceed_script(msr_X)
+close_script() 

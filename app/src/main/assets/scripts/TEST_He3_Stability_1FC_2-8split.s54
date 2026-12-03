@@ -1,0 +1,509 @@
+// Test script for long term stability of He3 fastcal
+// Inlet order: 3FCs (0 splits), 2 FCs (0 splits), 1 FC (1-4 splits)
+// Use e.g. after filament change and new tuning
+// Edith Engelhardt
+// 25.10.23
+
+
+// +++ check all valves ++++++++++++++
+display(checking valves...)
+run_script(CheckValves.s54)
+stop_and_wait(CheckValves)
+
+run_script(isotope_masses.s54) 
+
+//pump MM5400
+valve_open(26)
+
+// +++ load tunefile fro He to masslynx ++++
+masslynx_load_tunefile(c:\IonVantage Projects\Laci.PRO\ACQUDB\helium3current.IPR)
+
+// +++ precycling for better He3 ++++++++++++++
+run_script(cyclemagnet_for_He3.s54)
+
+// +++ start conditions of valves and temperatures ++++++++++++++
+display(set valves to start conditions...)
+run_script(valves_start.s54)
+stop_and_wait(valves_start)
+
+
+
+
+
+
+
+//*******************************
+//******** He3 1 FC, 2 Splits ****
+//*******************************
+
+// close fastcal inlet area
+valve_close(28)
+valve_close(25)
+valve_close(21)
+valve_close(22)
+
+//set sample info for data-logfile name
+sample_number()
+sample_type(FHe3_2splits)
+
+open_plot(measureplot;He3M;He4F)
+plot_x_label(measureplot;time)
+plot_y_label(measureplot;signal)
+plot_y_type(measureplot;relative)
+
+// inlet of 1 He3 FC pipette
+wait(2)
+pip(4;1)
+wait(20)
+
+//Do 2 splits from volumes of V23&24
+repeat(1)
+valve_close(24)
+valve_close(23)
+valve_open(28)
+wait(30)
+valve_close(28)
+valve_open(24)
+valve_open(23)
+wait(30)
+repeat_end()
+
+//Inlet into MM5400
+valve_close(26)
+wait(10)
+valve_open(25)
+masslynx_set_time_zero()
+
+proceed_script(finHe4)
+
+run_script(msr_He3_peaksearch.s54)
+stop_and_wait(scanHe3)
+
+// measure He3 signal on Multiplier
+repeat(200)
+masslynx_set_magnet(He3M-0.01)
+wait(1)
+masslynx_set_magnet(He3M-0.007)
+wait(1)
+masslynx_set_magnet(He3M-0.003)
+wait(1)
+masslynx_read_signal_vs_time(PEAK;He3M;M;10000;4000;2)->measureplot(He3M)
+repeat_end()
+valve_close(25)
+
+// pump MM5400 und Einlass
+valve_open(26)
+valve_open(28)
+wait(180)
+close_plot(measureplot)
+
+
+
+
+
+//*******************************
+//******** He3 1 FC, 3 Splits *****
+//*******************************
+
+// close fastcal inlet area
+valve_close(28)
+valve_close(25)
+valve_close(21)
+valve_close(22)
+
+//set sample info for data-logfile name
+sample_number()
+sample_type(FHe3_3splits)
+
+open_plot(measureplot;He3M;He4F)
+plot_x_label(measureplot;time)
+plot_y_label(measureplot;signal)
+plot_y_type(measureplot;relative)
+
+// inlet of 1 He3 FC pipette
+wait(2)
+pip(4;1)
+wait(20)
+
+//Do 3 splits from volumes of V23&24
+repeat(2)
+valve_close(24)
+valve_close(23)
+valve_open(28)
+wait(30)
+valve_close(28)
+valve_open(24)
+valve_open(23)
+wait(30)
+repeat_end()
+
+//Inlet into MM5400
+valve_close(26)
+wait(10)
+valve_open(25)
+masslynx_set_time_zero()
+
+proceed_script(finHe4)
+
+run_script(msr_He3_peaksearch.s54)
+stop_and_wait(scanHe3)
+
+// measure He3 signal on Multiplier
+repeat(200)
+masslynx_set_magnet(He3M-0.01)
+wait(1)
+masslynx_set_magnet(He3M-0.007)
+wait(1)
+masslynx_set_magnet(He3M-0.003)
+wait(1)
+masslynx_read_signal_vs_time(PEAK;He3M;M;10000;4000;2)->measureplot(He3M)
+repeat_end()
+valve_close(25)
+
+// pump MM5400 und Einlass
+valve_open(26)
+valve_open(28)
+wait(180)
+close_plot(measureplot)
+
+
+
+//*******************************
+//******** He3 1 FC, 4 Splits *****
+//*******************************
+
+// close fastcal inlet area
+valve_close(28)
+valve_close(25)
+valve_close(21)
+valve_close(22)
+
+//set sample info for data-logfile name
+sample_number()
+sample_type(FHe3_4splits)
+
+open_plot(measureplot;He3M;He4F)
+plot_x_label(measureplot;time)
+plot_y_label(measureplot;signal)
+plot_y_type(measureplot;relative)
+
+// inlet 1 of He3 FC pipette
+wait(2)
+pip(4;1)
+wait(20)
+
+//Do 4 splits from volumes of V23&24
+repeat(3)
+valve_close(24)
+valve_close(23)
+valve_open(28)
+wait(30)
+valve_close(28)
+valve_open(24)
+valve_open(23)
+wait(30)
+repeat_end()
+
+//Inlet into MM5400
+valve_close(26)
+wait(10)
+valve_open(25)
+masslynx_set_time_zero()
+
+proceed_script(finHe4)
+
+run_script(msr_He3_peaksearch.s54)
+stop_and_wait(scanHe3)
+
+// measure He3 signal on Multiplier
+repeat(200)
+masslynx_set_magnet(He3M-0.01)
+wait(1)
+masslynx_set_magnet(He3M-0.007)
+wait(1)
+masslynx_set_magnet(He3M-0.003)
+wait(1)
+masslynx_read_signal_vs_time(PEAK;He3M;M;10000;4000;2)->measureplot(He3M)
+repeat_end()
+valve_close(25)
+
+// pump MM5400 und Einlass
+valve_open(26)
+valve_open(28)
+wait(180)
+close_plot(measureplot)
+
+//*******************************
+//******** He3 1 FC, 5 Splits *****
+//*******************************
+
+// close fastcal inlet area
+valve_close(28)
+valve_close(25)
+valve_close(21)
+valve_close(22)
+
+//set sample info for data-logfile name
+sample_number()
+sample_type(FHe3_5splits)
+
+open_plot(measureplot;He3M;He4F)
+plot_x_label(measureplot;time)
+plot_y_label(measureplot;signal)
+plot_y_type(measureplot;relative)
+
+// inlet 1 of He3 FC pipette
+wait(2)
+pip(4;1)
+wait(20)
+
+//Do 5 splits from volumes of V23&24
+repeat(4)
+valve_close(24)
+valve_close(23)
+valve_open(28)
+wait(30)
+valve_close(28)
+valve_open(24)
+valve_open(23)
+wait(30)
+repeat_end()
+
+//Inlet into MM5400
+valve_close(26)
+wait(10)
+valve_open(25)
+masslynx_set_time_zero()
+
+proceed_script(finHe4)
+
+run_script(msr_He3_peaksearch.s54)
+stop_and_wait(scanHe3)
+
+// measure He3 signal on Multiplier
+repeat(200)
+masslynx_set_magnet(He3M-0.01)
+wait(1)
+masslynx_set_magnet(He3M-0.007)
+wait(1)
+masslynx_set_magnet(He3M-0.003)
+wait(1)
+masslynx_read_signal_vs_time(PEAK;He3M;M;10000;4000;2)->measureplot(He3M)
+repeat_end()
+valve_close(25)
+
+// pump MM5400 und Einlass
+valve_open(26)
+valve_open(28)
+wait(180)
+close_plot(measureplot)
+
+//*******************************
+//******** He3 1 FC, 6 Splits *****
+//*******************************
+
+// close fastcal inlet area
+valve_close(28)
+valve_close(25)
+valve_close(21)
+valve_close(22)
+
+//set sample info for data-logfile name
+sample_number()
+sample_type(FHe3_6splits)
+
+open_plot(measureplot;He3M;He4F)
+plot_x_label(measureplot;time)
+plot_y_label(measureplot;signal)
+plot_y_type(measureplot;relative)
+
+// inlet 1 of He3 FC pipette
+wait(2)
+pip(4;1)
+wait(20)
+
+//Do 6 splits from volumes of V23&24
+repeat(5)
+valve_close(24)
+valve_close(23)
+valve_open(28)
+wait(30)
+valve_close(28)
+valve_open(24)
+valve_open(23)
+wait(30)
+repeat_end()
+
+//Inlet into MM5400
+valve_close(26)
+wait(10)
+valve_open(25)
+masslynx_set_time_zero()
+
+proceed_script(finHe4)
+
+run_script(msr_He3_peaksearch.s54)
+stop_and_wait(scanHe3)
+
+// measure He3 signal on Multiplier
+repeat(200)
+masslynx_set_magnet(He3M-0.01)
+wait(1)
+masslynx_set_magnet(He3M-0.007)
+wait(1)
+masslynx_set_magnet(He3M-0.003)
+wait(1)
+masslynx_read_signal_vs_time(PEAK;He3M;M;10000;4000;2)->measureplot(He3M)
+repeat_end()
+valve_close(25)
+
+// pump MM5400 und Einlass
+valve_open(26)
+valve_open(28)
+wait(180)
+close_plot(measureplot)
+
+
+//*******************************
+//******** He3 1 FC, 7 Splits *****
+//*******************************
+
+// close fastcal inlet area
+valve_close(28)
+valve_close(25)
+valve_close(21)
+valve_close(22)
+
+//set sample info for data-logfile name
+sample_number()
+sample_type(FHe3_7splits)
+
+open_plot(measureplot;He3M;He4F)
+plot_x_label(measureplot;time)
+plot_y_label(measureplot;signal)
+plot_y_type(measureplot;relative)
+
+// inlet 1 of He3 FC pipette
+wait(2)
+pip(4;1)
+wait(20)
+
+//Do 7 splits from volumes of V23&24
+repeat(6)
+valve_close(24)
+valve_close(23)
+valve_open(28)
+wait(30)
+valve_close(28)
+valve_open(24)
+valve_open(23)
+wait(30)
+repeat_end()
+
+//Inlet into MM5400
+valve_close(26)
+wait(10)
+valve_open(25)
+masslynx_set_time_zero()
+
+proceed_script(finHe4)
+
+run_script(msr_He3_peaksearch.s54)
+stop_and_wait(scanHe3)
+
+// measure He3 signal on Multiplier
+repeat(200)
+masslynx_set_magnet(He3M-0.01)
+wait(1)
+masslynx_set_magnet(He3M-0.007)
+wait(1)
+masslynx_set_magnet(He3M-0.003)
+wait(1)
+masslynx_read_signal_vs_time(PEAK;He3M;M;10000;4000;2)->measureplot(He3M)
+repeat_end()
+valve_close(25)
+
+// pump MM5400 und Einlass
+valve_open(26)
+valve_open(28)
+wait(180)
+close_plot(measureplot)
+
+//*******************************
+//******** He3 1 FC, 8 Splits *****
+//*******************************
+
+// close fastcal inlet area
+valve_close(28)
+valve_close(25)
+valve_close(21)
+valve_close(22)
+
+//set sample info for data-logfile name
+sample_number()
+sample_type(FHe3_8splits)
+
+open_plot(measureplot;He3M;He4F)
+plot_x_label(measureplot;time)
+plot_y_label(measureplot;signal)
+plot_y_type(measureplot;relative)
+
+// inlet 1 of He3 FC pipette
+wait(2)
+pip(4;1)
+wait(20)
+
+//Do 8 splits from volumes of V23&24
+repeat(7)
+valve_close(24)
+valve_close(23)
+valve_open(28)
+wait(30)
+valve_close(28)
+valve_open(24)
+valve_open(23)
+wait(30)
+repeat_end()
+
+//Inlet into MM5400
+valve_close(26)
+wait(10)
+valve_open(25)
+masslynx_set_time_zero()
+
+proceed_script(finHe4)
+
+run_script(msr_He3_peaksearch.s54)
+stop_and_wait(scanHe3)
+
+// measure He3 signal on Multiplier
+repeat(200)
+masslynx_set_magnet(He3M-0.01)
+wait(1)
+masslynx_set_magnet(He3M-0.007)
+wait(1)
+masslynx_set_magnet(He3M-0.003)
+wait(1)
+masslynx_read_signal_vs_time(PEAK;He3M;M;10000;4000;2)->measureplot(He3M)
+repeat_end()
+valve_close(25)
+
+// pump MM5400 und Einlass
+valve_open(26)
+valve_open(28)
+wait(180)
+close_plot(measureplot)
+
+
+
+
+
+// +++ set valves to initial condition ++++++++++++++
+display(pump all...)
+run_script(valves_start.s54)
+stop_and_wait(valves_start)
+wait(5)
+
+// indicate that next sample can be measured
+sample_prep_finished()
+close_script()

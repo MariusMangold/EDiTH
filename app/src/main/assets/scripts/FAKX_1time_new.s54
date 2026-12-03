@@ -1,0 +1,89 @@
+//FastCal AKX 
+//KX-Fastcal wird ueber V24 gesplittet statt ueber Getter unterhalb V23
+//14.02.2016
+
+wait_for_komparator(6)
+// +++ processing/measuring FAKX ++++++++++++++
+display(inlet FAKX...)
+
+valve_close(23)
+valve_close(28)
+wait(2)
+
+pip(6;1)
+wait(60)
+// split FAKX in Volume above V24
+valve_close(24)
+
+run_script(cyclemagnet_x_mw.s54)
+
+// measure FXe
+// provide sample info
+sample_ID()
+sample_number()
+sample_type(FKX)
+
+// write additional SampleInfo
+run_script(StdInfo6_1time.s54)
+wait(5)
+
+// inlet FXe
+display(measure FX)
+valve_close(26)
+wait(5)
+valve_open(25)
+masslynx_set_time_zero()
+
+// first part of inlet time
+wait(30)
+
+// +++ do some peakjumps --- this should be before opening v.25 ++++++++++++++
+// switch multiplier protection
+//masslynx_set_strobe(2;1)
+//repeat(2)
+//masslynx_set_magnet(Xe132M-1)
+//wait(3)
+//masslynx_set_magnet(Xe132M+1)
+//wait(3)
+//masslynx_set_magnet(Xe132M)
+//wait(10)
+//repeat_end()
+// switch multiplier protection
+//masslynx_set_strobe(2;0)
+
+//start measure script during inlet
+run_script(msr_X.s54)
+// noetige flag proceed(msr_AKX)
+
+// second part of inlet time
+wait(210)
+valve_close(25)
+wait(2)
+valve_open(24)
+wait(300)
+valve_close(24)
+stop_and_wait(msr_halfX)
+valve_close(26)
+wait(2)
+valve_open(25)
+masslynx_set_time_zero()
+wait(30)
+proceed_script(Xgas_in)
+
+wait(210)
+valve_close(25)
+
+display(measure FXe..., pump sample) 
+
+// clean inlet to MM5400	//flag 1
+valve_open(28)			//flag 1
+valve_open(24)			//flag 1
+valve_open(23)			//flag 1
+
+// wait to clean the inlet
+wait(360)
+
+stop_and_wait(msr_X)
+
+proceed_script(FAKX)
+close_script()

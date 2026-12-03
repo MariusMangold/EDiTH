@@ -1,0 +1,77 @@
+// msr_Ne
+// Martin Wieser, Ronny friedrich
+// 23.07.08
+
+// +++ log additional Wincalc stuff ++++++++++++++
+log_mm5400_message(EVENT CLOSURE -1)
+log_mm5400_message(EVENT INLET 0)
+log_mm5400_message(EVENT SEPARATION 0)
+
+// +++ scan and center peaks ++++++++++++++
+run_script(msr_Ne20_peaksearch.s54)
+stop_and_wait(scanNe20)
+wait(1)
+run_script(msr_Ne22_peaksearch.s54)
+stop_and_wait(scanNe22)
+wait(2)
+
+// +++ perform readings of Ne20 and Ne22 peaks ++++++++++++++
+
+//open and setup plot
+open_plot(measureplot;Ne20F;Ne22F)
+plot_x_label(measureplot;time)
+plot_y_label(measureplot;signal)
+plot_y_type(measureplot;relative)
+
+// measure
+repeat(20)
+masslynx_read_signal_vs_time(PEAK;Ne20F;F;6000;2000;0)->measureplot(Ne20F)
+masslynx_read_signal_vs_time(PEAK;Ne22F;F;15000;2000;0)->measureplot(Ne22F)
+repeat_end()
+
+// log isotope name and masses
+log_mm5400(isotope_mass(Ne20F))
+log_mm5400(isotope_mass(Ne22F))
+
+// +++ measure ZEROs without centering peaks ++++++++++++++
+
+//open and setup plot
+open_plot(zeroplot;Ne20F;Ne22F)
+plot_x_label(zeroplot;time)
+plot_y_label(zeroplot;signal)
+plot_y_type(zeroplot;relative)
+
+// measure ZERO Ne20
+log_mm5400_message(average)
+masslynx_set_magnet(Ne20F-0.5)
+wait(2)
+repeat(4)
+masslynx_read_signal_vs_time(ZERO;Ne20F-0.5;F;1000;200;0)->zeroplot(Ne20F)
+repeat_end()
+
+wait(1)
+
+// measure ZERO Ne22
+log_mm5400_message(average)
+masslynx_set_magnet(Ne22F-0.5)
+wait(2)
+repeat(6)
+masslynx_read_signal_vs_time(ZERO;Ne22F-0.5;F;1000;200;0)->zeroplot(Ne22F)
+repeat_end()
+
+close_plot(zeroplot)
+
+// tell WinCalc what to do
+log_mm5400_message(regression Ne20F)
+log_mm5400_message(regression Ne22F)
+log_mm5400_message(regression Ne20F/Ne22F local mean)
+
+// pump mm5400
+valve_open(26)
+wait(300)
+
+close_plot(measureplot)
+
+proceed_script(msr_Ne)
+
+close_script() 

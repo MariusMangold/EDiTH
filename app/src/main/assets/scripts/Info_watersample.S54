@@ -1,0 +1,13 @@
+//(Info_Watersample.s54)
+//(04.02.08 Ronny Friedrich)
+
+//(log sample info and pipette state)
+log_mm5400(SampleNumber)
+log_mm5400(SampleID)
+log_mm5400(SampleType)
+log_mm5400(date_time)
+log_mm5400(He_dilution)
+log_mm5400(Ne_dilution)
+log_mm5400(pip_state)
+
+close_script()

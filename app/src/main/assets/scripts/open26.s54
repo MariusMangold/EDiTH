@@ -1,0 +1,5 @@
+//(just open 26)
+//(30.01.08)
+masslynx_finished()
+valve_open(26)
+close_script()

@@ -1,0 +1,23 @@
+//script file for measuring Ar after check in Quad for low signal
+//July 2010, Thomas Marx
+
+//transfer to inlet of MM5400
+valve_close(22)
+valve_close(28)
+valve_close(24)
+valve_close(25)
+valve_close(23)
+wait(2)
+valve_open(21)
+wait(180)
+
+//split AKX in two portions 
+valve_close(21)
+wait(2)
+valve_open(23)
+wait(240)
+
+//continue with main script
+proceed_script(splitAKX)
+
+close_script()

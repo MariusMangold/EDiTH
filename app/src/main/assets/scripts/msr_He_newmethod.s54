@@ -1,0 +1,128 @@
+// measure script He3 and He4
+// Martin Wieser, Ronny Friedrich
+// Angepasst: He4-Einlass fuer FastCal und Sample in He-newmethod eingebaut, statt jeweils in FHe-1time und Hauptskript
+// Ziel: Skripthaenger bei stop_and_wait(He4ready) in Hauptskript verhindern (Simon Mayer, Florian Freundt)
+// 25.02.14
+
+
+// +++ load tunefile for 3He to masslynx ++++++++++++++
+masslynx_load_tunefile(c:\IonVantage Projects\Laci.PRO\ACQUDB\helium3current.IPR)
+wait(2)
+
+assign_isotope_mass(He3M;3.041) // Nachteil hiervon: Aederung in der isotope_masses werden fuer 3He hier nochmal ueberschrieben.
+// run_script(isotope_masses.s54) // Damit er nach der FastCal trotzdem den urspruenglichen Anfangswert fuer den Peakscan von 3He nimmt.
+                               // Allerdings gilt das damit auch fuer 4He, was aber kein Problem darstellt.
+
+// +++ log additional Wincalc stuff to logfile ++++++++++++++
+log_mm5400_message(EVENT CLOSURE -1)
+log_mm5400_message(EVENT INLET 0)
+log_mm5400_message(EVENT SEPARATION 0)
+
+// +++ scan and center peaks  ++++++++++++++
+// run_script(msr_He4_peaksearch.s54)
+// stop_and_wait(scanHe4)
+// open and setup plot
+open_plot(measureplot;He3M;He4F)
+plot_x_label(measureplot;time)
+plot_y_label(measureplot;signal)
+plot_y_type(measureplot;relative)
+wait(1)
+masslynx_set_magnet(He4F-0.05)
+wait(1)
+masslynx_set_magnet(He4F-0.025)
+wait(1)
+masslynx_set_magnet(He4F)
+// masslynx_read_signal_vs_time(PEAK;He4F;F;2000;1000;0)->measureplot(He4F)
+
+run_script(msr_He3_peaksearch.s54)
+stop_and_wait(scanHe3)
+
+repeat(49) // erhoeht von 19 auf 49 am 22.12.2014
+masslynx_set_magnet(He3M-0.01)
+wait(1)
+masslynx_set_magnet(He3M-0.007)
+wait(1)
+masslynx_set_magnet(He3M-0.003)
+wait(1)
+
+masslynx_read_signal_vs_time(PEAK;He3M;M;30000;4000;2)->measureplot(He3M)
+repeat_end()
+
+valve_open(26)
+wait(180)
+valve_close(26)
+
+
+// +++ load tunefile for 4He to masslynx ++++++++++++++
+masslynx_load_tunefile(c:\IonVantage Projects\Laci.PRO\ACQUDB\helium4current.IPR)
+wait(2)
+
+wait(4)
+valve_open(25)
+masslynx_set_time_zero()
+wait(30) // geaendert von 30 auf 140 um aufschwung bei FC und 1Big zu kompensieren
+valve_close(25)
+proceed_script(finHe4)
+
+run_script(msr_He4_peaksearch.s54)
+stop_and_wait(scanHe4)
+
+repeat(13)
+masslynx_set_magnet(He4F-0.05)
+wait(1)
+masslynx_set_magnet(He4F-0.025)
+wait(1)
+masslynx_read_signal_vs_time(PEAK;He4F;F;2000;1000;0)->measureplot(He4F)
+repeat_end()
+
+// log isotope name and masses
+log_mm5400(isotope_mass(He4F))
+log_mm5400(isotope_mass(He3M))
+
+// +++ measure ZEROs without centering peaks ++++++++++++++
+
+//open and setup plot
+open_plot(zeroplot;He3M;He4F)
+plot_x_label(zeroplot;time)
+plot_y_label(zeroplot;signal)
+plot_y_type(zeroplot;relative)
+
+// measure ZERO He3
+// tell WinCalc to compute mean values of ZEROs
+log_mm5400_message(average)
+masslynx_set_magnet(He3M-0.5)
+wait(2)
+repeat(5)
+masslynx_read_signal_vs_time(ZERO;He3M-0.5;M;5000;200;2)->zeroplot(He3M)
+repeat_end()
+
+wait(1)
+
+//measure ZERO He4
+// tell WinCalc to compute mean values of ZEROs
+log_mm5400_message(average)
+masslynx_set_magnet(He4F-0.5)
+wait(2)
+repeat(5)
+masslynx_read_signal_vs_time(ZERO;He4F-0.5;F;1000;200;0)->zeroplot(He4F)
+repeat_end()
+
+close_plot(zeroplot)
+
+// tell WinCalc what to compute
+log_mm5400_message(regression He3M)
+log_mm5400_message(regression He4F)
+log_mm5400_message(regression He3M/He4F local mean)
+
+// pump mm5400
+valve_open(26)
+wait(90)
+
+run_script(cyclemagnet_for_He3.s54)
+
+wait(90)
+close_plot(measureplot)
+
+proceed_script(msr_He)
+
+close_script() 

@@ -1,0 +1,194 @@
+// Create new He Fastcal
+// 2014/04/15 Tillmann
+// Adapted for He + Ne by Stan and Edith 08.09.2026
+
+// A 2 to 4 litre volume of air is connected to the air sample inlet, at V1. 
+// To get rid of most of the permanent gases before they reach the PGF,
+// the air is cleaned by about 15 g of activated charcoal at liquid nitrogen temperture
+// (avtivate the charcoal beforehand in boiling water for about 1h!).
+
+// The script may be enhanced to create a new Ne fastcal from the same air volume after 
+// He is in its fastcal volume. However, it has not been tested yet if 4L are not too much gas 
+// (according to Ronny, both, He and Ne, fastcals are produced from only 2L air).
+
+// Caution: After the freezing process the PGF contains too much gas than the turbo pump can handle.
+// When heating and cleaning the PGF use the scroll pump first! You must NOT heat the PGF without pumping,
+// the pressure will exceed 1 bar!
+
+
+display(checking valves...)
+run_script(CheckValves.s54)
+stop_and_wait(CheckValves)
+
+
+
+//+++ set some internal counters ++++++++++++++
+He_dilution(0)
+Ne_dilution(0)
+reset_counter_pip3()
+
+
+// +++ start conditions of valves and temperatures ++++++++++++++
+display(set valves to start conditions...)
+run_script(valves_start.s54)
+cryo_setpoint(2;25)
+cryo_setpoint(1;8)
+stop_and_wait(valves_start)
+
+// +++ expand Cal to line ++++++++++++++
+display(open Cal-pipette...)
+cryo_wait(2;25)
+wait(1)
+message(Charcoal trap at liquid nitrogen temperature?)
+valve_close(5)
+valve_close(4)
+valve_close(3)
+valve_close(2)
+valve_close(1)
+message(Now open air volume!)
+message(Open the He FastCal volume and clean it ("Pipette durchschalten" -> press upper pipette button -> confirm by pressing "Return"))
+
+// time for the permanent gases to react with the activated charcoal
+
+wait(3600)
+valve_open(1)
+
+// Sample to PGF
+valve_open(29)
+valve_open(5)
+valve_open(6)
+display(Sample -> PGF...)
+
+
+wait(3600) // may  be reduced to 1200s, if the pressure at Pir2 does not change anymore
+
+// abgewandelte Stanley He-Ne-Freisetzung in PGF ++++++++++++
+cryo_wait(1;12)
+valve_open(8)
+wait(300)
+valve_close(8)
+valve_close(6)
+wait(2)
+cryo_setpoint(2;60) 
+wait(100)
+cryo_setpoint(2;25)
+wait(150)
+valve_open(6)
+wait(150)
+cryo_wait(2;25)
+valve_close(1)
+
+// pump only upper line for better pressure
+valve_close(11)
+valve_close(20)
+
+// +++ Freeze sample to KF +++
+display(Sample -> KF...)
+valve_open(8)
+wait(1200)
+valve_close(8)
+
+
+// +++ Heat KF and expand He to upper line +++
+cryo_setpoint(1;35)
+wait(10)
+cryo_setpoint(1;42)
+display(heat up KF)
+cryo_wait(1;42)
+wait(60)
+
+// +++ clean PGF with Scroll +++
+valve_open(29)
+valve_open(3) 
+cryo_setpoint(2;300)
+
+valve_close(14)
+valve_close(15)
+valve_close(16)
+valve_close(10)
+valve_close(12)
+valve_close(13)
+valve_close(28)
+valve_close(24)
+wait(3)
+
+message(He-Fastcal Pipette open and clean?)
+wait(1)
+message(Ne-Fastcal Pipette CLOSED?)
+
+// expand He to upper line and FC inlet area
+valve_open(9)
+wait(1)
+valve_open(22)
+wait(1200)
+
+message(Now close the pipette (press upper pipette button). Done :-) )
+
+valve_close(22)
+valve_close(9)
+wait(2)
+
+//+++ Pump off He from upper line and fastcal inlet +++
+valve_open(10)
+valve_open(28)
+
+
+// +++ Neon-Fastcal erneuern +++
+// Fuer die Implementierung der Ne-Messung wurden aus dem Skript "New_He-Fastcal" 
+//die Zeilen 99 bis 145 kopiert und fuer Neon angepasst.
+
+
+
+// +++ Saeuberung Ne FC Pipette +++
+message(open Ne-FC-pipette...)
+wait(900) 
+display(heating KF...) 
+cryo_setpoint(1;90) //Temperatur von den Cal-Messungen uebernommen
+cryo_wait(1;90) 
+wait(80) 
+
+valve_close(14)
+valve_close(15)
+valve_close(16)
+valve_close(10)
+valve_close(12)
+valve_close(13)
+valve_close(28)
+valve_close(24)
+wait(3)
+
+message(Ne-Fastcal Pipette open and clean?) 
+
+// expand Ne to upper line
+valve_open(9)
+wait(1)
+valve_open(22)
+wait(1200) //wait-Befehl von Helium uebernommen
+
+message(Now close the pipette (press upper pipette button). Done :-) )
+
+valve_close(22)
+valve_close(9)
+wait(2)
+
+// clean line
+valve_open(10)
+valve_open(28)
+valve_open(24)
+wait(300)
+
+//Clean KF
+cryo_setpoint(1;300)
+cryo_wait(1;140)
+valve_open(9)
+cryo_wait(1;300)
+wait(600)
+valve_close(9)
+
+cryo_setpoint(1;8)
+
+
+message(Make sure PGF is pumped by Turbo and cooled to 25 K)
+
+sample_prep_finished()
+close_script()

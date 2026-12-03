@@ -1,0 +1,38 @@
+//(StdInfo5.s54)
+//(Infos about pipette 5 and it's std-gas)
+//(25.04.06 Ronny Friedrich)
+
+//(log sample info, dilutions and pipette state)
+log_mm5400(SampleNumber)
+log_mm5400(SampleID)
+log_mm5400(SampleType)
+log_mm5400(date_time)
+log_mm5400(He_dilution)
+log_mm5400(Ne_dilution)
+log_mm5400(pip_state)
+
+//(number of the used pipette?)
+log_mm5400_message(usedPip=5)
+
+//(amount of used pipettes)
+log_mm5400_message(Amount_Pip5=1)
+
+
+//(dilution factor of ALL pipettes)
+log_mm5400_message(Pip1dilution=0.999981534)
+log_mm5400_message(Pip2dilution=0.999908211)
+log_mm5400_message(Pip1smalldilution=0.999969108)
+log_mm5400_message(Pip2smalldilution=0.999846452)
+log_mm5400_message(Pip4dilution=0.999772188)
+log_mm5400_message(Pip5dilution=0.999771026)
+log_mm5400_message(Pip6dilution=0.999771502)
+log_mm5400_message(HeDilutionFactor=0.1167)
+
+//(Infos about gases inside of pipette 5)
+log_mm5400_message(standard  Ne20 xxe-x)
+log_mm5400_message(standard  Ne21 xxe-x)
+log_mm5400_message(standard  Ne22 xxe-x)
+
+
+//(close window)
+close_script()

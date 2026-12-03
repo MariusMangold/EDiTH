@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">EDiTH</string>
+    <string name="edith_plus">EDiTH+</string>
+    <string name="open_edith_plus">EDiTH+ · Estimate time remaining</string>
     <string name="headline">EDiTH</string>
     <string name="start_time">START TIME</string>
     <string name="set_start_time">Set start time</string>

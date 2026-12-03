@@ -1,0 +1,171 @@
+// measure script Ar36, Ar40, Kr84
+// Ronny Friedrich, Martin Wieser, T.kluge
+// 07.01.09
+
+// +++ log additional Wincalc stuff to logfile ++++++++++++++
+log_mm5400_message(EVENT CLOSURE -1)
+log_mm5400_message(EVENT INLET 0)
+log_mm5400_message(EVENT SEPARATION 0)
+
+// +++ scan and center peaks ++++++++++++++
+
+
+open_plot(measureplot;Ar36F;Ar40F)
+plot_x_label(measureplot;time)
+plot_y_label(measureplot;signal)
+plot_y_type(measureplot;relative)
+
+masslynx_set_strobe(2;1)
+
+run_script(msr_Ar36_peaksearch.s54)
+stop_and_wait(scanAr36)
+//masslynx_set_magnet(Ar36F-0.4)
+//wait(2)
+//masslynx_set_magnet(Ar36F-0.2)
+//wait(1)
+///masslynx_set_magnet(Ar36F-0.1)
+//wait(1)
+repeat(1)
+//masslynx_set_magnet(Ar36F-0.4)
+//wait(2)
+masslynx_set_magnet(Ar36F-0.2)
+wait(1)
+masslynx_set_magnet(Ar36F-0.1)
+wait(1)
+masslynx_read_signal_vs_time(PEAK;Ar36F;F;25000;3000;0)->measureplot(Ar36F)
+repeat_end()
+
+//run_script(msr_Ar36_peaksearch.s54)
+//stop_and_wait(scanAr36)
+repeat(4)
+//masslynx_set_magnet(Ar36F-0.4)
+//wait(2)
+masslynx_set_magnet(Ar36F-0.2)
+wait(1)
+masslynx_set_magnet(Ar36F-0.1)
+wait(1)
+masslynx_read_signal_vs_time(PEAK;Ar36F;F;25000;3000;0)->measureplot(Ar36F)
+repeat_end()
+
+wait(1)
+run_script(msr_Ar40_peaksearch.s54)
+stop_and_wait(scanAr40)
+wait(1)
+// open and setup plot
+repeat(2)
+masslynx_set_magnet(Ar40F)
+wait(2)
+masslynx_read_signal_vs_time(PEAK;Ar40F;F;1000;1000;0)->measureplot(Ar40F)
+repeat_end()
+
+//run_script(msr_Ar36_peaksearch.s54)
+//stop_and_wait(scanAr36)
+repeat(4)
+//masslynx_set_magnet(Ar36F-0.4)
+//wait(2)
+masslynx_set_magnet(Ar36F-0.2)
+wait(1)
+masslynx_set_magnet(Ar36F-0.1)
+wait(1)
+masslynx_read_signal_vs_time(PEAK;Ar36F;F;25000;3000;0)->measureplot(Ar36F)
+repeat_end()
+
+wait(1)
+//run_script(msr_Ar40_peaksearch.s54)
+//stop_and_wait(scanAr40)
+//wait(1)
+// open and setup plot
+repeat(2)
+masslynx_set_magnet(Ar40F)
+wait(2)
+masslynx_read_signal_vs_time(PEAK;Ar40F;F;1000;1000;0)->measureplot(Ar40F)
+repeat_end()
+
+//run_script(msr_Ar36_peaksearch.s54)
+//stop_and_wait(scanAr36)
+//repeat(3)
+//masslynx_set_magnet(Ar36F-0.4)
+//wait(2)
+//masslynx_set_magnet(Ar36F-0.2)
+//wait(1)
+//masslynx_set_magnet(Ar36F-0.1)
+//wait(1)
+//masslynx_read_signal_vs_time(PEAK;Ar36F;F;25000;3000;0)->measureplot(Ar36F)
+//repeat_end()
+
+//run_script(msr_Ar36_peaksearch.s54)
+//stop_and_wait(scanAr36)
+repeat(3)
+//masslynx_set_magnet(Ar36F-0.4)
+//wait(2)
+masslynx_set_magnet(Ar36F-0.2)
+wait(1)
+masslynx_set_magnet(Ar36F-0.1)
+wait(1)
+masslynx_read_signal_vs_time(PEAK;Ar36F;F;25000;3000;0)->measureplot(Ar36F)
+repeat_end()
+
+wait(1)
+//run_script(msr_Ar40_peaksearch.s54)
+//stop_and_wait(scanAr40)
+//wait(1)
+// open and setup plot
+repeat(2)
+masslynx_set_magnet(Ar40F)
+wait(2)
+masslynx_read_signal_vs_time(PEAK;Ar40F;F;1000;1000;0)->measureplot(Ar40F)
+repeat_end()
+
+
+// log isotope name and centered masses
+log_mm5400(isotope_mass(Ar36F))
+log_mm5400(isotope_mass(Ar40F))
+
+// +++ measure ZEROs without centering peaks ++++++++++++++
+
+// open and setup plot
+open_plot(zeroplot;Ar36F;Ar40F)
+plot_x_label(zeroplot;time)
+plot_y_label(zeroplot;signal)
+plot_y_type(zeroplot;relative)
+
+// measure ZERO Ar36F
+// tell WinCalc to compute mean values of ZEROs
+log_mm5400_message(average)
+// set magnet to Ar36 ZERO, solves propblem with wrong first zero reading
+masslynx_set_magnet(Ar36F-0.5)
+wait(2)
+repeat(10)
+masslynx_read_signal_vs_time(ZERO;Ar36F-0.5;F;1000;200;0)->zeroplot(Ar36F)
+repeat_end()
+
+// measure ZERO Ar40F
+// tell WinCalc to compute mean values of ZEROs
+log_mm5400_message(average)
+masslynx_set_magnet(Ar40F-0.5)
+wait(2)
+repeat(5)
+masslynx_read_signal_vs_time(ZERO;Ar40F-0.5;F;1000;200;0)->zeroplot(Ar40F)
+repeat_end()
+
+
+
+close_plot(zeroplot)
+
+// tell WinCalc what to compute
+log_mm5400_message(regression Ar36F)
+log_mm5400_message(regression Ar40F)
+log_mm5400_message(regression Ar36F/Ar40F local mean)
+
+// pump mm5400
+valve_open(26)
+
+run_script(cyclemagnet_x_mw.s54)
+
+display(Finished all measurements)
+
+close_plot(measureplot)
+
+proceed_script(msr_AK)
+
+close_script() 

@@ -1,0 +1,45 @@
+//(Check valves ar at computer control)
+//(30.01.08)
+
+// vorderer Linienteil
+//check_vschalter(3)
+check_vschalter(4)
+check_vschalter(5)
+
+// PGF
+check_vschalter(6)
+check_vschalter(7)
+check_vschalter(27)
+
+// KF
+check_vschalter(8)
+check_vschalter(9)
+
+// mittlerer oberer Linienteil
+check_vschalter(10)
+check_vschalter(12)
+check_vschalter(13)
+check_vschalter(14)
+check_vschalter(15)
+check_vschalter(16)
+check_vschalter(17)
+check_vschalter(22)
+
+// mittlerer unterer Linienteil
+check_vschalter(11)
+check_vschalter(18)
+check_vschalter(19)
+check_vschalter(20) 
+check_vschalter(21) 
+
+// hinterer Linienteil
+check_vschalter(23) 
+check_vschalter(24) 
+check_vschalter(25) 
+check_vschalter(28) 
+
+// Massenspektrometer
+//check_vschalter(26) 
+
+proceed_script(CheckValves)
+close_script()Script --  10:40:50 -- starting script: CheckValves.s54 -- line 19 -- New_He-Ne-Fastcal_2026.s54

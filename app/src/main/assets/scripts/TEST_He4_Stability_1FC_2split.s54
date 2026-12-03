@@ -1,0 +1,116 @@
+// measure script He3 and He4
+// Martin Wieser, Ronny Friedrich
+// Angepasst: He4-Einlass fuer FastCal und Sample in He-newmethod eingebaut, statt jeweils in FHe-1time und Hauptskript
+// Ziel: Skripthaenger bei stop_and_wait(He4ready) in Hauptskript verhindern (Simon Mayer, Florian Freundt)
+// 25.02.14
+
+
+
+
+run_script(isotope_masses.s54) 
+valve_open(26)
+
+// +++ load tunefile fro He to masslynx ++++++++++++++
+masslynx_load_tunefile(c:\IonVantage Projects\Laci.PRO\ACQUDB\helium4current.IPR)
+
+// Einlassbereich schliessen
+
+valve_close(28)
+valve_close(25)
+valve_close(21)
+valve_close(22)
+
+// +++ log additional Wincalc stuff to logfile ++++++++++++++
+log_mm5400_message(EVENT CLOSURE -1)
+log_mm5400_message(EVENT INLET 0)
+log_mm5400_message(EVENT SEPARATION 0)
+
+
+open_plot(measureplot;He3M;He4F)
+plot_x_label(measureplot;time)
+plot_y_label(measureplot;signal)
+plot_y_type(measureplot;relative)
+
+
+
+
+
+// He FastCal pipettieren
+wait(2)
+pip(4;1)
+wait(20)
+
+repeat(1)
+valve_close(24)
+valve_close(23)
+valve_open(28)
+wait(30)
+valve_close(28)
+valve_open(24)
+valve_open(23)
+wait(30)
+repeat_end()
+
+// He ins Spektrometer einlassen
+valve_close(26)
+wait(10)
+valve_open(25)
+masslynx_set_time_zero()
+
+
+proceed_script(finHe4)
+
+run_script(msr_He4_peaksearch.s54)
+stop_and_wait(scanHe4)
+
+// BLANK Block - Auskommentieren fuer normale Messung
+// valve_close(25)
+// valve_open(26)
+// wait(120)
+// valve_close(26)
+// masslynx_set_time_zero()
+
+repeat(300)
+masslynx_set_magnet(He4F-0.05)
+wait(1)
+masslynx_set_magnet(He4F-0.025)
+wait(1)
+masslynx_read_signal_vs_time(PEAK;He4F;F;2000;1000;0)->measureplot(He4F)
+repeat_end()
+
+
+valve_close(25)
+
+// log isotope name and masses
+log_mm5400(isotope_mass(He4F))
+log_mm5400(isotope_mass(He3M))
+
+
+
+// tell WinCalc what to compute
+log_mm5400_message(regression He3M)
+log_mm5400_message(regression He4F)
+log_mm5400_message(regression He3M/He4F local mean)
+
+// pump MM5400 und Einlass
+valve_open(26)
+valve_open(28)
+wait(90)
+
+run_script(cyclemagnet_for_He3.s54)
+
+wait(90)
+close_plot(measureplot)
+
+proceed_script(msr_He)
+
+
+// +++ set valves to initial condition ++++++++++++++
+display(pump all...)
+run_script(valves_start.s54)
+stop_and_wait(valves_start)
+wait(5)
+
+// indicate that next sample can be measured
+sample_prep_finished()
+close_script()

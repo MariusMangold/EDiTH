@@ -1,0 +1,3 @@
+*.[sS]54 -text
+*.tsv text eol=lf
+tools/historical-validation.md text eol=lf

@@ -1,0 +1,29 @@
+//(splitting of He)
+//Laszlo, Ronny
+//(29.03.06)
+
+//expand He to splitting volume and pump Quad
+display(split He...)
+He_dilution()
+
+valve_close(11)
+valve_open(10)
+valve_open(14)
+//wait for cleaning He from line
+wait(600) //ehemals 360
+valve_close(10)
+valve_close(15)
+// expand splitting volume to the line
+valve_open(12)
+wait(60)
+valve_close(12)
+valve_close(14)
+valve_open(15)
+wait(10)
+
+// check again if another split needs to be done
+rga_check_signal(a;4;5E-11;noSplit.s54;splitHe.s54)
+
+
+// proceed_script(split)
+close_script()

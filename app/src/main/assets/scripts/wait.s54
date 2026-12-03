@@ -1,0 +1,30 @@
+// Wartet eine halbe Stunde
+// 05.08.24
+
+// +++ check all valves ++++++++++++++
+display(checking valves...)
+run_script(CheckValves.s54)
+stop_and_wait(CheckValves)
+
+run_script(isotope_masses.s54)
+
+//+++ set some internal counters ++++++++++++++
+He_dilution(0)
+Ne_dilution(0)
+reset_counter_pip3()
+
+// +++ load tunefile for 3He to masslynx ++++++++++++++
+masslynx_load_tunefile(c:\IonVantage Projects\Laci.PRO\ACQUDB\helium3current.IPR)
+
+// +++ precycling for better He3 ++++++++++++++
+run_script(cyclemagnet_for_He3.s54)
+
+// +++ start conditions of valves and temperatures ++++++++++++++
+display(set valves to start conditions...)
+run_script(valves_start.s54)
+
+wait(1800)
+
+// indicate that next sample can be measured
+sample_prep_finished()
+close_script()

@@ -1,0 +1,98 @@
+// measure script He3 and He4
+// Martin Wieser, Ronny Friedrich
+// Angepasst: He4-Einlass fuer FastCal und Sample in He-newmethod eingebaut, statt jeweils in FHe-1time und Hauptskript
+// Ziel: Skripthaenger bei stop_and_wait(He4ready) in Hauptskript verhindern (Simon Mayer, Florian Freundt)
+// 25.02.14
+
+
+
+
+run_script(isotope_masses.s54) 
+valve_open(26)
+
+// +++ load Tunefile and wait to stabelize ++++++++++++++
+masslynx_load_tunefile(c:\IonVantage Projects\Laci.PRO\ACQUDB\necurrent.IPR)
+display(set new source tuning...)
+
+// Einlassbereich schliessen
+
+valve_close(28)
+valve_close(25)
+valve_close(21)
+valve_close(22)
+
+// +++ log additional Wincalc stuff to logfile ++++++++++++++
+log_mm5400_message(EVENT CLOSURE -1)
+log_mm5400_message(EVENT INLET 0)
+log_mm5400_message(EVENT SEPARATION 0)
+
+
+open_plot(measureplot;Ne20F;Ne22F)
+plot_x_label(measureplot;time)
+plot_y_label(measureplot;signal)
+plot_y_type(measureplot;relative)
+
+
+// Ne FastCal pipettieren
+masslynx_set_magnet(Ne20F)
+wait(2)
+pip(5;1)
+wait(20)
+
+repeat(5)
+valve_close(24)
+valve_close(23)
+valve_open(28)
+wait(30)
+valve_close(28)
+valve_open(24)
+valve_open(23)
+wait(30)
+repeat_end()
+
+// Ne ins Spektrometer einlassen
+valve_close(26)
+wait(10)
+valve_open(25)
+masslynx_set_time_zero()
+
+
+run_script(msr_Ne20_peaksearch.s54)
+stop_and_wait(scanNe20)
+wait(1)
+//run_script(msr_Ne22_peaksearch.s54)
+//stop_and_wait(scanNe22)
+//wait(2)
+
+
+repeat(400)
+masslynx_read_signal_vs_time(PEAK;Ne20F;F;6000;2000;0)->measureplot(Ne20F)
+// masslynx_read_signal_vs_time(PEAK;Ne22F;F;15000;2000;0)->measureplot(Ne22F)
+wait(1)
+repeat_end()
+
+
+valve_close(25)
+
+// log isotope name and centered masses
+log_mm5400(isotope_mass(Ne20F))
+log_mm5400(isotope_mass(Ne22F))
+
+
+// pump MM5400 und Einlass
+valve_open(26)
+valve_open(28)
+wait(180)
+
+close_plot(measureplot)
+
+
+// +++ set valves to initial condition ++++++++++++++
+display(pump all...)
+run_script(valves_start.s54)
+stop_and_wait(valves_start)
+wait(5)
+
+// indicate that next sample can be measured
+sample_prep_finished()
+close_script()

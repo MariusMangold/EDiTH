@@ -1,5 +1,7 @@
 package de.messplan.app;
 
+import de.messplan.app.edithplus.EdithPlusActivity;
+
 import android.Manifest;
 import android.app.Activity;
 import android.app.AlarmManager;
@@ -182,6 +184,8 @@ public class MainActivity extends Activity {
     }
 
     private void configureActions() {
+        findViewById(R.id.edithPlusButton).setOnClickListener(view ->
+                startActivity(new Intent(this, EdithPlusActivity.class)));
         addSmallButton.setOnClickListener(
                 view -> addMeasurement(MeasurementType.SMALL_CAL));
         addBigButton.setOnClickListener(

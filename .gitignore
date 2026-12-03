@@ -5,3 +5,6 @@
 /app/build/
 /build/
 .DS_Store
+.kotlin/
+__pycache__/
+/FULL OUTPUTS/

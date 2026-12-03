@@ -2,12 +2,15 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
+    <uses-permission android:name="android.permission.INTERNET" tools:node="remove" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
 
     <application
         android:name=".EDiTHApplication"
         android:allowBackup="true"
+        android:fullBackupContent="@xml/backup_rules"
+        android:dataExtractionRules="@xml/data_extraction_rules"
         android:icon="@drawable/ic_launcher"
         android:label="@string/app_name"
         android:roundIcon="@drawable/ic_launcher"
@@ -41,7 +44,7 @@
         </activity>
 
         <activity-alias
-            android:name=".EDiTHBlackIcon"
+            android:name="${applicationId}.EDiTHBlackIcon"
             android:enabled="true"
             android:exported="true"
             android:icon="@drawable/ic_launcher"
@@ -54,7 +57,7 @@
         </activity-alias>
 
         <activity-alias
-            android:name=".EDiTHOrangeIcon"
+            android:name="${applicationId}.EDiTHOrangeIcon"
             android:enabled="false"
             android:exported="true"
             android:icon="@drawable/ic_launcher_orange"
@@ -67,7 +70,7 @@
         </activity-alias>
 
         <activity-alias
-            android:name=".EDiTHRedIcon"
+            android:name="${applicationId}.EDiTHRedIcon"
             android:enabled="false"
             android:exported="true"
             android:icon="@drawable/ic_launcher_red"
@@ -82,6 +85,22 @@
         <activity
             android:name=".SettingsActivity"
             android:exported="false" />
+
+        <activity
+            android:name=".edithplus.EdithPlusActivity"
+            android:exported="false"
+            android:label="@string/edith_plus"
+            android:theme="@style/Theme.EdithPlus" />
+
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.edithplus.photos"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/edithplus_photo_paths" />
+        </provider>
 
         <receiver
             android:name=".ReminderReceiver"

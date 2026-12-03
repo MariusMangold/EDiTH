@@ -1,0 +1,90 @@
+//FastCal of He
+// Laszlo Ronny
+// Angepasst: He4-Einlass fuer FastCal und Sample in He-newmethod eingebaut, statt jeweils in FHe-1time und Hauptskript
+// Ziel: Skripthaenger bei stop_and_wait(He4ready) in Hauptskript verhindern (Simon Mayer, Florian Freundt)
+// 25.02.14
+// 2015-06-03 Verduennung der He4-FastCal auskommentiert, da 4He-Menge sonst zu gering ist (SM)
+
+// +++ processing/measuring FHe and trap gas to PGF ++++++++++++++
+masslynx_finished()
+wait_for_komparator(6)
+// pre cycling for better He3
+//run_script(cyclemagnet_for_He3.s54)
+
+display(inlet FHe...)
+valve_close(28)
+
+wait(2)
+pip(4;1)
+
+//precycling
+run_script(cyclemagnet_for_He3.s54)
+wait(120)
+
+valve_close(24)
+
+// +++ do some peakjumps ++++++++++++++
+// switch multiplier protection
+masslynx_set_strobe(2;1)
+masslynx_set_magnet(He3M)
+wait(2)
+masslynx_set_magnet(He4F)
+wait(2)
+masslynx_set_magnet(He3M)
+wait(2)
+masslynx_set_magnet(He4F)
+wait(2)
+masslynx_set_magnet(He3M)
+wait(2)
+masslynx_set_magnet(He4F)
+// switch multiplier protection
+masslynx_set_strobe(2;0)
+
+//inlet FastCal to mm5400
+valve_close(26)
+wait(5)
+valve_open(25)
+masslynx_set_time_zero()
+wait(20)
+
+//set sample info for data-logfile name
+sample_number()
+sample_ID()
+sample_type(FHe)
+
+//log stdinfo to data-logfile
+run_script(StdInfo4_1time.S54)
+wait(5)
+run_script(msr_He_newmethod.s54)
+
+wait(30)
+
+valve_close(25)
+
+wait(1)
+
+valve_open(24)
+
+// Verduennung der He4-FastCal
+// wait(30)
+// valve_close(24)
+// valve_close(23)
+// wait(2)
+// valve_open(28)
+// wait(30)
+// valve_close(28)
+// wait(2)
+// valve_open(23)
+// valve_open(24)
+// ende Verduennung
+
+stop_and_wait(finHe4)
+
+valve_open(28)
+valve_open(23)
+valve_open(24)
+wait(180)    
+
+proceed_script(FHe_done)
+
+close_script()

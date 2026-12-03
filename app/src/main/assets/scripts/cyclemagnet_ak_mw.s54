@@ -1,0 +1,36 @@
+//Cycles the magnet around mass 40
+//Ronny Friedrich 20.04.06
+
+//checks whether MM5400 has been finished
+masslynx_finished()
+
+//set multiplier protection
+
+
+
+//begin cycling
+
+masslynx_set_magnet(Ar36F-0.4)
+wait(2)
+masslynx_set_magnet(Ar36F-0.2)
+wait(1)
+masslynx_set_magnet(Ar36F-0.1)
+wait(1)
+masslynx_set_magnet(Ar36F)
+
+wait(3)
+masslynx_set_magnet(Ar36F-0.4)
+wait(2)
+masslynx_set_magnet(Ar36F-0.2)
+wait(1)
+masslynx_set_magnet(Ar36F-0.1)
+wait(1)
+masslynx_set_magnet(Ar36F)
+wait(3)
+
+//set multiplier protection
+masslynx_set_strobe(2;0)
+
+
+display(cycling finished...)
+close_script()
