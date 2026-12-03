@@ -27,9 +27,6 @@
     <string name="start_time_placeholder">08:00</string>
     <string name="device_time">Device time</string>
     <string name="manual_time">Manual</string>
-    <string name="add_small_cal">＋ Small cal\n4 h 45 min</string>
-    <string name="add_big_cal">＋ Big cal\n4 h 45 min</string>
-    <string name="add_sample">＋ Sample\n4 h 05 min</string>
     <string name="empty_measurement_count">0 entries</string>
     <string name="empty_queue">No entries yet.\nAdd the first one below.</string>
     <string name="not_available">—</string>

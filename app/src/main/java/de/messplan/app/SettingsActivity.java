@@ -100,12 +100,18 @@ public class SettingsActivity extends Activity {
             return;
         }
 
-        DurationSettings.saveMinutes(this, MeasurementType.SMALL_CAL, smallMinutes);
-        DurationSettings.saveMinutes(this, MeasurementType.BIG_CAL, bigMinutes);
-        DurationSettings.saveMinutes(this, MeasurementType.SAMPLE, sampleTotalMinutes);
+        saveIfChanged(MeasurementType.SMALL_CAL, smallMinutes);
+        saveIfChanged(MeasurementType.BIG_CAL, bigMinutes);
+        saveIfChanged(MeasurementType.SAMPLE, sampleTotalMinutes);
         DurationSettings.apply(this);
         Toast.makeText(this, R.string.settings_saved, Toast.LENGTH_SHORT).show();
         finish();
+    }
+
+    private void saveIfChanged(MeasurementType type, int minutes) {
+        if (minutes != DurationSettings.getMinutes(this, type)) {
+            DurationSettings.saveMinutes(this, type, minutes);
+        }
     }
 
     private Integer readDuration(EditText hoursField, EditText minutesField) {

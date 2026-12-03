@@ -3,16 +3,22 @@ package de.messplan.app;
 import java.time.Duration;
 
 public enum MeasurementType {
-    SMALL_CAL("Small cal", Duration.ofHours(4).plusMinutes(45)),
-    BIG_CAL("Big cal", Duration.ofHours(4).plusMinutes(45)),
-    SAMPLE("Sample", Duration.ofHours(4).plusMinutes(5));
+    SMALL_CAL("Small cal", PlannerDurationDefaults.SMALL_CAL_MINUTES),
+    BIG_CAL("Big cal", PlannerDurationDefaults.BIG_CAL_MINUTES),
+    SAMPLE("Sample", PlannerDurationDefaults.SAMPLE_MINUTES);
 
     private final String displayName;
+    private final int defaultMinutes;
     private Duration duration;
 
-    MeasurementType(String displayName, Duration duration) {
+    MeasurementType(String displayName, int defaultMinutes) {
         this.displayName = displayName;
-        this.duration = duration;
+        this.defaultMinutes = defaultMinutes;
+        this.duration = Duration.ofMinutes(defaultMinutes);
+    }
+
+    int getDefaultMinutes() {
+        return defaultMinutes;
     }
 
     public String getDisplayName() {

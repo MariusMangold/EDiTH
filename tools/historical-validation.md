@@ -10,6 +10,18 @@ The lowest match rate for recognized parent LOG commands with action and argumen
 
 The endpoint is reconstructed from the final `valves_start.s54` cleanup, its logged `open26.s54` launch immediately before the `valves_start` signal, and the final five-second parent wait. Whole-run evaluation starts at the first LOG action. The reconstruction adds rounding slack and models the time within the photographed command. Unlogged intervals are constrained by logged entry or exit events and the intervening fixed waits. Validation uses the reconstructed endpoint and timestamped commands.
 
+## Planner durations
+
+Each accepted run has equal weight. Planner defaults use the median rounded to the nearest minute. Calibrations and lineblanks span the first logged action through reconstructed cleanup. For Sample, the planner adds the duration to Open. The first logged inlet valve opening after the manual-open prompt approximates this time. The whole sample script also includes preparation and time spent waiting for the operator. Recorded split runs are included.
+
+| Entry | Runs | Median (min) | 5th–95th percentiles (s) |
+| --- | ---: | ---: | ---: |
+| Big cal | 270 | 286 | 16,921–17,370 |
+| Lineblank | 91 | 283 | 16,738–17,140 |
+| Sample | 47 | 278 | 16,627–17,054 |
+| Sample (whole script) | 47 | 314 | 17,165–20,930 |
+| Small cal | 283 | 285 | 16,913–17,307 |
+
 ## Chronological holdout
 
 The first 552 accepted runs trained the holdout model. The latest 139 runs, beginning 2026-11-03 07:48:44, were held out entirely. Mid-run observations cover helium and neon split decisions and post-join anchors, the CKX cryostat wait exit, and sample-type switches for helium, neon and argon. Observations from the same run share an endpoint. Split stage replay uses the actual gas count only for that separate, conditional validation.

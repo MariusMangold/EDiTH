@@ -31,7 +31,9 @@ The APKs are in `app/build/outputs/apk/debug/` and `app/build/outputs/apk/previe
 
 ### Refresh the historical estimates
 
-Keep the original LOG, DAT and EMF exports in a local folder. Run the generator from this repository with Python 3.10 or later, then rebuild the APK. It regenerates the bundled profile and validation report. The raw instrument files stay on the build computer.
+Keep the original LOG, DAT and EMF exports in a local folder. Run the generator from this repository with Python 3.10 or later. It regenerates the bundled profiles, planner duration defaults, and validation report for the next build. The raw instrument files stay on the build computer.
+
+The planner uses the median for each entry type. Sample duration starts at the first logged inlet opening after the manual Open prompt. **Settings → Reset defaults** applies the learned times to a planner with saved overrides.
 
 ```powershell
 python tools/build_timing_profiles.py --outputs "C:\path\to\FULL OUTPUTS"

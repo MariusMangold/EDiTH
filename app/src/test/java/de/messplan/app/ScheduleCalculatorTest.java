@@ -2,15 +2,35 @@ package de.messplan.app;
 
 import static org.junit.Assert.assertEquals;
 
+import java.time.Duration;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.EnumMap;
 import java.util.List;
+import org.junit.After;
+import org.junit.Before;
 import org.junit.Test;
 
 public class ScheduleCalculatorTest {
     private final ZoneId zone = ZoneId.of("Europe/Berlin");
+    private final EnumMap<MeasurementType, Duration> previous = new EnumMap<>(MeasurementType.class);
+
+    @Before
+    public void useFixedDurationsForScheduleExamples() {
+        for (MeasurementType type : MeasurementType.values()) {
+            previous.put(type, type.getDuration());
+        }
+        MeasurementType.SMALL_CAL.setDuration(Duration.ofMinutes(285));
+        MeasurementType.BIG_CAL.setDuration(Duration.ofMinutes(285));
+        MeasurementType.SAMPLE.setDuration(Duration.ofMinutes(245));
+    }
+
+    @After
+    public void restoreDurations() {
+        previous.forEach(MeasurementType::setDuration);
+    }
 
     @Test
     public void calculatesMixedQueueSequentially() {
