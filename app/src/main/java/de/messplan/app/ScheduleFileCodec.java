@@ -10,6 +10,8 @@ public final class ScheduleFileCodec {
 
     private static final String HEADER_V1 = "EDITH_PLAN_V1";
     private static final String HEADER_V2 = "EDITH_PLAN_V2";
+    private static final String HEADER_V3 = "EDITH_PLAN_V3";
+    static final int MAX_NAME_LENGTH = 256;
     private static final int MAX_ENTRIES = 500;
     private static final int MAX_DURATION_MINUTES = 7 * 24 * 60;
 
@@ -19,7 +21,8 @@ public final class ScheduleFileCodec {
     public static String encode(Plan plan) {
         validatePlan(plan);
         StringBuilder content = new StringBuilder();
-        content.append(HEADER_V2).append('\n');
+        boolean hasNames = plan.getEntries().stream().anyMatch(entry -> !entry.getCustomName().isEmpty());
+        content.append(hasNames ? HEADER_V3 : HEADER_V2).append('\n');
         content.append("start_epoch=").append(plan.getStartEpochMillis()).append('\n');
         content.append("manual_start=").append(plan.isManualStart()).append('\n');
         content.append("small_cal_minutes=")
@@ -32,7 +35,11 @@ public final class ScheduleFileCodec {
                     .append(entry.getType().name()).append('|')
                     .append(nullableLong(entry.getOpenEpochMillis())).append('|')
                     .append(nullableLong(entry.getTurboEpochMillis())).append('|')
-                    .append(nullableLong(entry.getEndEpochMillis())).append('\n');
+                    .append(nullableLong(entry.getEndEpochMillis()));
+            if (hasNames) {
+                content.append('|').append(entry.getCustomName());
+            }
+            content.append('\n');
         }
         return content.toString();
     }
@@ -44,7 +51,8 @@ public final class ScheduleFileCodec {
         String[] lines = content.replace("\r\n", "\n").split("\n");
         boolean versionOne = lines.length >= 6 && HEADER_V1.equals(lines[0]);
         boolean versionTwo = lines.length >= 6 && HEADER_V2.equals(lines[0]);
-        if (!versionOne && !versionTwo) {
+        boolean versionThree = lines.length >= 6 && HEADER_V3.equals(lines[0]);
+        if (!versionOne && !versionTwo && !versionThree) {
             throw new IllegalArgumentException("Unsupported EDiTH plan format");
         }
 
@@ -66,8 +74,9 @@ public final class ScheduleFileCodec {
             if (entries.size() >= MAX_ENTRIES) {
                 throw new IllegalArgumentException("EDiTH plan contains too many entries");
             }
-            String[] values = line.substring("entry=".length()).split("\\|", -1);
-            int expectedValues = versionOne ? 3 : 4;
+            // The final V3 field is free text and can itself contain a pipe.
+            String[] values = line.substring("entry=".length()).split("\\|", versionThree ? 5 : -1);
+            int expectedValues = versionThree ? 5 : versionTwo ? 4 : 3;
             if (values.length != expectedValues) {
                 throw new IllegalArgumentException("Invalid EDiTH plan entry");
             }
@@ -91,7 +100,8 @@ public final class ScheduleFileCodec {
                     type,
                     openEpochMillis,
                     turboEpochMillis,
-                    endEpochMillis
+                    endEpochMillis,
+                    versionThree ? values[4] : ""
             ));
         }
 
@@ -255,6 +265,7 @@ public final class ScheduleFileCodec {
         private final Long openEpochMillis;
         private final Long turboEpochMillis;
         private final Long endEpochMillis;
+        private final String customName;
 
         public Entry(
                 MeasurementType type,
@@ -270,10 +281,28 @@ public final class ScheduleFileCodec {
                 Long turboEpochMillis,
                 Long endEpochMillis
         ) {
+            this(type, openEpochMillis, turboEpochMillis, endEpochMillis, "");
+        }
+
+        public Entry(MeasurementType type, Long openEpochMillis, Long turboEpochMillis,
+                     Long endEpochMillis, String customName) {
             this.type = type;
             this.openEpochMillis = openEpochMillis;
             this.turboEpochMillis = turboEpochMillis;
             this.endEpochMillis = endEpochMillis;
+            this.customName = normalizeName(customName);
+            if (this.customName.length() > MAX_NAME_LENGTH
+                    || (type == MeasurementType.SAMPLE && !this.customName.isEmpty())) {
+                throw new IllegalArgumentException("Invalid calibration name");
+            }
+        }
+
+        static String normalizeName(String value) {
+            return value.replace('\r', ' ').replace('\n', ' ').trim();
+        }
+
+        public String getCustomName() {
+            return customName;
         }
 
         public MeasurementType getType() {

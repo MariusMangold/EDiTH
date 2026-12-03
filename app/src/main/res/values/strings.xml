@@ -41,6 +41,10 @@
     <string name="cancel">Cancel</string>
     <string name="clear">Clear</string>
     <string name="entry_actions">Actions for %1$s</string>
+    <string name="rename_calibration">Rename calibration</string>
+    <string name="rename_entry_description">Rename %1$s, %2$s</string>
+    <string name="calibration_detail">%1$s · %2$s</string>
+    <string name="save_name">Save</string>
     <string name="move_up">Move up</string>
     <string name="move_down">Move down</string>
     <string name="remove">Remove</string>

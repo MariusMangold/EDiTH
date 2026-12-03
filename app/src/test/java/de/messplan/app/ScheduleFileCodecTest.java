@@ -2,6 +2,7 @@ package de.messplan.app;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 
 import java.util.Arrays;
 import org.junit.Test;
@@ -31,9 +32,9 @@ public class ScheduleFileCodecTest {
                 )
         );
 
-        ScheduleFileCodec.Plan decoded = ScheduleFileCodec.decode(
-                ScheduleFileCodec.encode(original)
-        );
+        String encoded = ScheduleFileCodec.encode(original);
+        assertTrue(encoded.startsWith("EDITH_PLAN_V2\n"));
+        ScheduleFileCodec.Plan decoded = ScheduleFileCodec.decode(encoded);
 
         assertEquals(original.getStartEpochMillis(), decoded.getStartEpochMillis());
         assertEquals(true, decoded.isManualStart());
@@ -42,6 +43,7 @@ public class ScheduleFileCodecTest {
         assertEquals(245, decoded.getSampleMinutes());
         assertEquals(2, decoded.getEntries().size());
         assertEquals(MeasurementType.SMALL_CAL, decoded.getEntries().get(0).getType());
+        assertEquals("", decoded.getEntries().get(0).getCustomName());
         assertNull(decoded.getEntries().get(0).getOpenEpochMillis());
         assertEquals(
                 Long.valueOf(1_786_017_900_000L),
@@ -76,8 +78,30 @@ public class ScheduleFileCodecTest {
         ScheduleFileCodec.Plan decoded = ScheduleFileCodec.decode(versionOne);
 
         assertEquals(2, decoded.getEntries().size());
+        assertEquals("", decoded.getEntries().get(0).getCustomName());
         assertNull(decoded.getEntries().get(0).getEndEpochMillis());
         assertNull(decoded.getEntries().get(1).getEndEpochMillis());
+    }
+
+    @Test
+    public void namedPlanKeepsUnicodeSeparatorsDuplicateCalibrationsAndEventTimes() {
+        String name = "He | Ä-12, Δ |";
+        long end = 1_786_017_900_000L;
+        ScheduleFileCodec.Plan original = new ScheduleFileCodec.Plan(1_786_000_000_000L,
+                true, 285, 290, 245, Arrays.asList(
+                        new ScheduleFileCodec.Entry(MeasurementType.BIG_CAL, null, null, end, name),
+                        new ScheduleFileCodec.Entry(MeasurementType.BIG_CAL, null, null),
+                        new ScheduleFileCodec.Entry(MeasurementType.SMALL_CAL, null, null, null, "Ne"),
+                        new ScheduleFileCodec.Entry(MeasurementType.SAMPLE, null, null)));
+
+        String encoded = ScheduleFileCodec.encode(original);
+        assertTrue(encoded.startsWith("EDITH_PLAN_V3\n"));
+        ScheduleFileCodec.Plan decoded = ScheduleFileCodec.decode(encoded);
+        assertEquals(name, decoded.getEntries().get(0).getCustomName());
+        assertEquals(Long.valueOf(end), decoded.getEntries().get(0).getEndEpochMillis());
+        assertEquals("", decoded.getEntries().get(1).getCustomName());
+        assertEquals("Ne", decoded.getEntries().get(2).getCustomName());
+        assertEquals("", decoded.getEntries().get(3).getCustomName());
     }
 
     @Test(expected = IllegalArgumentException.class)
