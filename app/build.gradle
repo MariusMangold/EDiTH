@@ -3,6 +3,13 @@ plugins {
     id 'org.jetbrains.kotlin.android'
 }
 
+// Android installs a new EDiTH over an installed one only if both are signed with the same key.
+// EDiTH 1.3 was signed with this certificate, so every release must be too.
+def edithCertificateSha256 = '742e38b9e17198116fc365ab9228b81e6c83a7b5227fb2703422b1f4bf75dbb5'
+// Path to the keystore holding that key, e.g. edithKeystore=C:/Users/me/.android/edith-release.keystore
+// in ~/.gradle/gradle.properties. Never commit the keystore itself.
+def edithKeystore = providers.gradleProperty('edithKeystore')
+
 android {
     namespace 'de.messplan.app'
     compileSdk 35
@@ -21,6 +28,18 @@ android {
     testOptions.unitTests.includeAndroidResources = true
     kotlinOptions.jvmTarget = '17'
 
+    signingConfigs {
+        if (edithKeystore.present) {
+            edith {
+                storeFile file(edithKeystore.get())
+                // The EDiTH 1.3 key is an Android debug key, which uses these defaults.
+                storePassword providers.gradleProperty('edithKeystorePassword').getOrElse('android')
+                keyAlias providers.gradleProperty('edithKeyAlias').getOrElse('androiddebugkey')
+                keyPassword providers.gradleProperty('edithKeyPassword').getOrElse('android')
+            }
+        }
+    }
+
     buildTypes {
         preview {
             initWith debug
@@ -29,6 +48,7 @@ android {
             matchingFallbacks = ['debug']
         }
         release {
+            signingConfig signingConfigs.findByName('edith')
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
@@ -45,6 +65,27 @@ android {
         }
     }
 }
+
+// Stops a release build before it produces an APK that could not update EDiTH 1.3.
+def verifyEdithSigningKey = tasks.register('verifyEdithSigningKey') {
+    doLast {
+        def config = android.signingConfigs.findByName('edith')
+        if (config == null) {
+            throw new GradleException('Release builds need the EDiTH signing key. Set edithKeystore to the keystore that signed EDiTH 1.3.')
+        }
+        def store = java.security.KeyStore.getInstance('PKCS12') // Also reads older JKS keystores.
+        config.storeFile.withInputStream { store.load(it, config.storePassword.toCharArray()) }
+        def certificate = store.getCertificate(config.keyAlias)
+        if (certificate == null) {
+            throw new GradleException("${config.storeFile} has no key named ${config.keyAlias}.")
+        }
+        def sha256 = java.security.MessageDigest.getInstance('SHA-256').digest(certificate.encoded).encodeHex().toString()
+        if (sha256 != edithCertificateSha256) {
+            throw new GradleException("${config.storeFile} holds key ${sha256}, not the EDiTH key ${edithCertificateSha256}. Users could not install this release as an update.")
+        }
+    }
+}
+tasks.matching { it.name == 'preReleaseBuild' }.configureEach { dependsOn verifyEdithSigningKey }
 
 dependencies {
     implementation 'androidx.activity:activity-ktx:1.10.1'

@@ -8,3 +8,5 @@
 .kotlin/
 __pycache__/
 /FULL OUTPUTS/
+*.keystore
+*.jks

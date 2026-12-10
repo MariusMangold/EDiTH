@@ -6,8 +6,7 @@ A small Android app for scheduling measurements.
 
 ## Downloads
 
-- [EDiTH+ for Android](./EDiTH-plus.apk) includes the planner and the photo-based estimator. It installs alongside EDiTH 1.3.
-- [Original EDiTH 1.3 scheduler](./EDiTH.apk)
+- [EDiTH 1.4 for Android](./EDiTH.apk) includes the planner and the EDiTH+ photo-based estimator. It installs as an update over EDiTH 1.3 and keeps your queue and settings.
 
 ## EDiTH+
 
@@ -17,17 +16,23 @@ The estimator works offline. It includes 110 scripts and timing profiles from 69
 
 ### Installation and builds
 
-Open **EDiTH+** from the app drawer. To copy an existing schedule between the two installations, use **Share plan** in EDiTH and **Load plan** in EDiTH+.
+Install [EDiTH.apk](./EDiTH.apk) over EDiTH 1.3, then open **EDiTH+ · Estimate time remaining** on the planner.
 
-The regular build keeps EDiTH's application ID. Android requires the signing key of the installed version for an in-place update. The side-by-side build has its own application ID and saves its own queue and timing history.
+Android installs an update only when it is signed with the same key as the installed app. Every release must use the key that signed EDiTH 1.3 (SHA-256 `742E38B9…75DBB5`). Keep a copy of that keystore outside the repository and point Gradle at it once, in `%USERPROFILE%\.gradle\gradle.properties`:
 
-With Android SDK 35 and Java 17 or 21 installed, run:
-
-```powershell
-.\gradlew.bat :app:testDebugUnitTest :app:assembleDebug :app:assemblePreview
+```properties
+edithKeystore=C:/Users/<you>/.android/edith-release.keystore
 ```
 
-The APKs are in `app/build/outputs/apk/debug/` and `app/build/outputs/apk/preview/`. With an Android test device connected, `:app:connectedDebugAndroidTest` exercises the planner entry point, photo recognition, instruction selection and sample splits. To test alongside an installed EDiTH release, run `.\gradlew.bat -PtestedBuildType=preview :app:connectedPreviewAndroidTest`.
+With Android SDK 35 and Java 17 or 21 installed, run the command below. Gradle 8.9 cannot run on Java 25, which newer Android Studio versions bundle, so point `JAVA_HOME` at Java 21 first, for example `$env:JAVA_HOME = "$env:USERPROFILE\.jdks\jbr-21.0.11"`.
+
+```powershell
+.\gradlew.bat :app:testDebugUnitTest :app:assembleRelease
+```
+
+The release APK is `app/build/outputs/apk/release/EDiTH.apk`. The build stops if the keystore holds any other key. Pushing a `v*` tag publishes a GitHub release signed the same way; it reads the keystore from the `EDITH_KEYSTORE_BASE64` repository secret.
+
+Debug builds use each computer's own key, so they cannot replace an installed release. For testing next to it, `:app:assemblePreview` builds a separate copy named EDiTH+ with its own application ID, queue and settings, in `app/build/outputs/apk/preview/`. With an Android test device connected, `:app:connectedDebugAndroidTest` exercises the planner entry point, photo recognition, instruction selection and sample splits. To test alongside an installed EDiTH release, run `.\gradlew.bat -PtestedBuildType=preview :app:connectedPreviewAndroidTest`.
 
 ### Refresh the historical estimates
 
