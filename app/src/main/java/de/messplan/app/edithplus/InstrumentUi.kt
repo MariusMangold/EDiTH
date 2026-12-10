@@ -2,11 +2,9 @@ package de.messplan.app.edithplus
 
 import android.content.Context
 import android.content.res.ColorStateList
-import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
-import android.graphics.drawable.RippleDrawable
 import android.text.TextUtils
 import android.util.TypedValue
 import android.view.Gravity
@@ -15,23 +13,26 @@ import android.view.ViewGroup
 import android.widget.BaseAdapter
 import android.widget.Button
 import android.widget.EditText
+import android.widget.ImageButton
 import android.widget.LinearLayout
 import android.widget.ListView
 import android.widget.RadioButton
 import android.widget.ScrollView
 import android.widget.TextView
+import de.messplan.app.R
 import kotlin.math.roundToInt
 
+/** Builds EDiTH+ views in the planner's style, using the planner's colors and card drawable. */
 internal class InstrumentUi(private val context: Context) {
-    val background = Color.rgb(16, 25, 35)
-    val surface = Color.rgb(25, 39, 55)
-    val raised = Color.rgb(33, 51, 70)
-    val outline = Color.rgb(61, 81, 103)
-    val ink = Color.rgb(243, 247, 252)
-    val muted = Color.rgb(174, 193, 212)
-    val mint = Color.rgb(154, 237, 211)
-    val amber = Color.rgb(249, 203, 140)
-    private val mintInk = Color.rgb(11, 42, 37)
+    val background = context.getColor(R.color.paper)
+    val surface = context.getColor(R.color.surface)
+    val outline = context.getColor(R.color.line)
+    val ink = context.getColor(R.color.ink)
+    val muted = context.getColor(R.color.muted)
+    val accent = context.getColor(R.color.teal_dark)
+    val highlight = context.getColor(R.color.teal_soft)
+    val amber = context.getColor(R.color.amber)
+    private val teal = context.getColor(R.color.teal)
 
     fun dp(value: Int): Int = (value * context.resources.displayMetrics.density).roundToInt()
 
@@ -71,54 +72,75 @@ internal class InstrumentUi(private val context: Context) {
         setTextColor(color)
         typeface = when {
             mono -> Typeface.MONOSPACE
-            bold -> Typeface.create("sans-serif-medium", Typeface.NORMAL)
-            else -> Typeface.create("sans-serif", Typeface.NORMAL)
+            bold -> Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+            else -> Typeface.SANS_SERIF
         }
         includeFontPadding = false
         setLineSpacing(dp(2).toFloat(), 1f)
     }
 
-    fun label(value: String, color: Int = mint) = text(value, 12, color, bold = true).apply {
-        letterSpacing = 0.1f
+    /** A section caption such as the planner's START TIME and QUEUE labels. */
+    fun label(value: String, color: Int = muted) = text(value, 12, color, bold = true).apply {
+        letterSpacing = 0.12f
     }
 
-    fun heading(value: String, size: Int = 32) = text(value, size, bold = true).apply {
+    fun heading(value: String, size: Int = 32, color: Int = ink) = text(value, size, color, bold = true).apply {
         androidx.core.view.ViewCompat.setAccessibilityHeading(this, true)
     }
 
-    fun card(fill: Int = surface, border: Int = outline) = column().apply {
-        background = rounded(fill, 18, border)
-        padding(this, 16, 16)
+    /** The planner's white card: rounded, outlined, padded and slightly raised. */
+    fun card() = column().apply {
+        setBackgroundResource(R.drawable.card_background)
+        elevation = dp(2).toFloat()
     }
 
+    /** Filled teal for the main action, soft teal like the planner's Use now button otherwise. */
     fun button(value: String, primary: Boolean = false, action: () -> Unit) =
         Button(context).apply {
             text = value
             isAllCaps = false
-            letterSpacing = 0f
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
-            setTextColor(if (primary) mintInk else ink)
-            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-            minHeight = dp(48)
-            minimumHeight = dp(48)
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(if (primary) surface else accent)
+            backgroundTintList = ColorStateList.valueOf(if (primary) teal else highlight)
             minWidth = 0
             minimumWidth = 0
-            gravity = Gravity.CENTER
-            stateListAnimator = null
-            backgroundTintList = null
-            background = ripple(
-                if (primary) mint else raised,
-                12,
-                if (primary) null else outline,
-                if (primary) Color.argb(48, 11, 42, 37) else Color.argb(38, 243, 247, 252),
-            )
-            padding(this, 12, 10)
             setOnClickListener { action() }
         }
 
-    fun navigationButton(value: String, action: () -> Unit) = button(value, action = action).apply {
-        background = ripple(Color.TRANSPARENT, 12, null, Color.argb(36, 243, 247, 252))
-        setTextColor(muted)
+    /** A low-emphasis text action inside a page. */
+    fun navigationButton(value: String, action: () -> Unit) =
+        Button(context, null, android.R.attr.borderlessButtonStyle).apply {
+            text = value
+            isAllCaps = false
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(accent)
+            minWidth = 0
+            minimumWidth = 0
+            setOnClickListener { action() }
+        }
+
+    /** A header action like the planner's Settings and Back buttons. */
+    fun headerButton(value: String, action: () -> Unit) = Button(context).apply {
+        text = value
+        isAllCaps = false
+        setTextColor(surface)
+        backgroundTintList = ColorStateList.valueOf(ink)
+        minWidth = 0
+        minimumWidth = 0
+        setOnClickListener { action() }
+    }
+
+    /** A 48 dp borderless icon action in the accent color. */
+    fun iconButton(icon: Int, description: String, action: () -> Unit) = ImageButton(context).apply {
+        setImageResource(icon)
+        imageTintList = ColorStateList.valueOf(accent)
+        contentDescription = description
+        val ripple = TypedValue()
+        context.theme.resolveAttribute(android.R.attr.selectableItemBackgroundBorderless, ripple, true)
+        setBackgroundResource(ripple.resourceId)
+        // A 24 dp icon inside a 48 dp touch target.
+        padding(this, 12, 12)
+        setOnClickListener { action() }
     }
 
     fun radio(value: String) = RadioButton(context).apply {
@@ -128,7 +150,7 @@ internal class InstrumentUi(private val context: Context) {
         setTextColor(ink)
         buttonTintList = ColorStateList(
             arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
-            intArrayOf(mint, muted),
+            intArrayOf(teal, muted),
         )
         minimumHeight = dp(48)
     }
@@ -179,9 +201,9 @@ internal class InstrumentUi(private val context: Context) {
 
         fun bind(number: Int, source: String, active: Boolean, inList: Boolean) {
             lineNumber.text = number.toString()
-            lineNumber.setTextColor(if (active) mint else muted)
+            lineNumber.setTextColor(if (active) accent else muted)
             instruction.text = source.trim().ifEmpty { "(blank line)" }
-            background = if (active) rounded(raised, 8, mint) else null
+            background = if (active) rounded(highlight, 8, teal) else null
             isFocusable = active && !inList
             contentDescription = when {
                 active -> "Active line $number, ${instruction.text}"
@@ -223,10 +245,4 @@ internal class InstrumentUi(private val context: Context) {
         cornerRadius = dp(radius).toFloat()
         if (border != null) setStroke(dp(1), border)
     }
-
-    private fun ripple(fill: Int, radius: Int, border: Int?, pressed: Int) = RippleDrawable(
-        ColorStateList.valueOf(pressed),
-        rounded(fill, radius, border),
-        rounded(Color.WHITE, radius),
-    )
 }

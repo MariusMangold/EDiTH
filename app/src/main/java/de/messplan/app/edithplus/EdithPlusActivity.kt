@@ -9,6 +9,7 @@ import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import android.net.Uri
 import android.os.Bundle
+import android.provider.AlarmClock
 import android.text.Editable
 import android.text.TextWatcher
 import android.view.Gravity
@@ -21,6 +22,7 @@ import android.widget.ListView
 import android.widget.ProgressBar
 import android.widget.RadioGroup
 import android.widget.ScrollView
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
@@ -35,10 +37,10 @@ import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import de.messplan.app.R
 import de.messplan.app.edithplus.recognition.PhotoMatch
 import de.messplan.app.edithplus.recognition.PhotoRecognizer
 import de.messplan.app.edithplus.engine.HistoricalAssessment
-import de.messplan.app.edithplus.engine.HistoricalConfidence
 import de.messplan.app.edithplus.engine.HistoricalEstimator
 import de.messplan.app.edithplus.engine.HistoricalProfiles
 import de.messplan.app.edithplus.engine.MilestoneEstimate
@@ -56,7 +58,21 @@ import java.time.format.DateTimeFormatter
 import java.util.Date
 import java.util.Locale
 
+// The clock app accepts timers of up to 24 hours.
+private const val MAX_TIMER_SECONDS = 86_400L
+
 class EdithPlusActivity : ComponentActivity() {
+    companion object {
+        /** "Set into EDiTH" result: the estimated end, in epoch milliseconds rounded to the minute. */
+        const val EXTRA_ESTIMATED_END = "de.messplan.app.edithplus.extra.ESTIMATED_END"
+
+        /** "Set into EDiTH" result: when the photo was taken or the line selected, in epoch milliseconds. */
+        const val EXTRA_OBSERVED_AT = "de.messplan.app.edithplus.extra.OBSERVED_AT"
+
+        /** "Set into EDiTH" result: the script whose end was estimated. */
+        const val EXTRA_SCRIPT = "de.messplan.app.edithplus.extra.SCRIPT"
+    }
+
     private enum class Page {
         HOME, READING_PHOTO, MATCHES, SCRIPTS, LINES, CONFIRM, RESULT, CALLERS, SPLITS, PHOTO, IMPORTING, CATALOG_NOTES,
     }
@@ -74,8 +90,6 @@ class EdithPlusActivity : ComponentActivity() {
 
     private data class Result(
         val selection: Selection,
-        val historyKey: String,
-        val minimumSeconds: Long,
         val notes: List<String>,
         val historical: HistoricalAssessment,
     )
@@ -112,8 +126,6 @@ class EdithPlusActivity : ComponentActivity() {
     private var scriptQuery = ""
     private var lineQuery = ""
     private var notice: String? = null
-    private var trackingNotice: String? = null
-    private var trackedObservation = 0L
     private var catalogError = false
 
     private val takePhoto = registerForActivityResult(ActivityResultContracts.TakePicture()) { saved ->
@@ -155,9 +167,10 @@ class EdithPlusActivity : ComponentActivity() {
         WindowCompat.setDecorFitsSystemWindows(window, false)
         window.statusBarColor = Color.TRANSPARENT
         window.navigationBarColor = Color.TRANSPARENT
+        // Like the planner: light icons over the dark header, dark icons over the light page.
         WindowCompat.getInsetsController(window, window.decorView).apply {
             isAppearanceLightStatusBars = false
-            isAppearanceLightNavigationBars = false
+            isAppearanceLightNavigationBars = true
         }
         savedInstanceState?.let(::restore)
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
@@ -193,8 +206,6 @@ class EdithPlusActivity : ComponentActivity() {
         outState.putString("scriptQuery", scriptQuery)
         outState.putString("lineQuery", lineQuery)
         outState.putString("notice", notice)
-        outState.putString("trackingNotice", trackingNotice)
-        outState.putLong("trackedObservation", trackedObservation)
         outState.putLong("cameraOpenedAt", cameraOpenedAt)
         outState.putString("importUri", importUri?.toString())
         outState.putBoolean("retainedImportAccess", retainedImportAccess)
@@ -242,8 +253,6 @@ class EdithPlusActivity : ComponentActivity() {
         scriptQuery = state.getString("scriptQuery").orEmpty()
         lineQuery = state.getString("lineQuery").orEmpty()
         notice = state.getString("notice")
-        trackingNotice = state.getString("trackingNotice")
-        trackedObservation = state.getLong("trackedObservation")
         cameraOpenedAt = state.getLong("cameraOpenedAt")
         importUri = state.getString("importUri")?.let(Uri::parse)
         retainedImportAccess = state.getBoolean("retainedImportAccess")
@@ -331,7 +340,6 @@ class EdithPlusActivity : ComponentActivity() {
         preview = null
         matches = emptyList()
         notice = null
-        trackingNotice = null
         navigate(Page.READING_PHOTO)
         startWork { analyzePhoto() }
     }
@@ -458,7 +466,6 @@ class EdithPlusActivity : ComponentActivity() {
     }
 
     private fun useLine() {
-        trackingNotice = null
         selection = Selection(file, line)
         selectionTime = if (photo == null) System.currentTimeMillis() else 0
         evaluateSelection()
@@ -478,7 +485,6 @@ class EdithPlusActivity : ComponentActivity() {
     private fun jumpToLine(selected: Selection, number: Int) {
         if (number == selected.line) return
         val scrollY = resultScrollView?.scrollY ?: 0
-        trackingNotice = null
         file = selected.file
         line = number
         selection = selected.copy(line = number)
@@ -499,7 +505,6 @@ class EdithPlusActivity : ComponentActivity() {
                 } else {
                     currentCatalog.estimateFromChild(caller.file, caller.line, selected.file, selected.line)
                 }
-                val historyKey = TimingHistory.key(currentCatalog, selected.file, selected.line, caller)
                 val historical = estimator.estimate(
                     file = selected.file,
                     line = selected.line,
@@ -507,7 +512,7 @@ class EdithPlusActivity : ComponentActivity() {
                     minimumSeconds = estimate.minimumSeconds,
                     splitOverrides = selected.splits,
                 )
-                Result(selected, historyKey, estimate.minimumSeconds, estimate.notes, historical)
+                Result(selected, estimate.notes, historical)
             }
             render()
         } catch (cancelled: CancellationException) {
@@ -578,7 +583,6 @@ class EdithPlusActivity : ComponentActivity() {
         splitDraft = emptyMap()
         result = null
         notice = null
-        trackingNotice = null
         navigate(Page.HOME)
     }
 
@@ -620,17 +624,24 @@ class EdithPlusActivity : ComponentActivity() {
             setBackgroundColor(ui.background)
             isFocusableInTouchMode = true
         }
-        ViewCompat.setOnApplyWindowInsetsListener(base) { view, windowInsets ->
+        val header = toolbar()
+        ui.add(base, header)
+        val body = ui.column()
+        base.addView(body, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        // The dark header extends under the status bar, as the planner's status bar matches its header.
+        ViewCompat.setOnApplyWindowInsetsListener(base) { _, windowInsets ->
             val bars = windowInsets.getInsets(
                 WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout(),
             )
             val keyboard = windowInsets.getInsets(WindowInsetsCompat.Type.ime())
-            view.setPadding(bars.left, bars.top, bars.right, maxOf(bars.bottom, keyboard.bottom))
+            header.setPadding(
+                bars.left + ui.dp(22), bars.top + ui.dp(10), bars.right + ui.dp(10), ui.dp(10),
+            )
+            (body.layoutParams as LinearLayout.LayoutParams)
+                .setMargins(bars.left, 0, bars.right, maxOf(bars.bottom, keyboard.bottom))
+            body.requestLayout()
             windowInsets
         }
-        ui.add(base, toolbar())
-        val body = ui.column()
-        base.addView(body, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         when {
             page == Page.IMPORTING -> busy(body, "Importing scripts…", "Reading the selected instrument export.")
             catalog == null && !catalogError -> busy(body, "Loading scripts…")
@@ -655,14 +666,15 @@ class EdithPlusActivity : ComponentActivity() {
     }
 
     private fun toolbar() = ui.row().apply {
-        setPadding(ui.dp(20), 0, ui.dp(9), 0)
-        minimumHeight = ui.dp(52)
-        ui.weight(this, ui.label("EDiTH+"))
+        setBackgroundColor(ui.ink)
+        setPadding(ui.dp(22), ui.dp(10), ui.dp(10), ui.dp(10))
+        minimumHeight = ui.dp(68)
+        ui.weight(this, ui.text(getString(R.string.edith_plus), 24, ui.surface, bold = true))
         when (page) {
-            Page.HOME -> addView(ui.navigationButton("Back to planner", ::finish))
+            Page.HOME -> addView(ui.headerButton("Back to planner", ::finish))
             Page.IMPORTING -> Unit
-            Page.RESULT -> addView(ui.navigationButton("New scan", ::reset))
-            else -> addView(ui.navigationButton("Back", ::goBack))
+            Page.RESULT -> addView(ui.headerButton("New scan", ::reset))
+            else -> addView(ui.headerButton("Back", ::goBack))
         }
     }
 
@@ -670,7 +682,7 @@ class EdithPlusActivity : ComponentActivity() {
         body.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
     }
 
-    private fun pageContent() = ui.column().apply { ui.padding(this, 20, 16) }
+    private fun pageContent() = ui.column().apply { ui.padding(this, 16, 18) }
 
     private fun addNotice(target: LinearLayout) {
         notice?.let { message ->
@@ -680,9 +692,9 @@ class EdithPlusActivity : ComponentActivity() {
 
     private fun busy(body: LinearLayout, title: String, subtitle: String? = null) {
         body.gravity = Gravity.CENTER
-        ui.padding(body, 20, 20)
+        ui.padding(body, 16, 20)
         body.addView(ProgressBar(this).apply {
-            indeterminateTintList = ColorStateList.valueOf(ui.mint)
+            indeterminateTintList = ColorStateList.valueOf(ui.accent)
         }, LinearLayout.LayoutParams(ui.dp(36), ui.dp(36)))
         ui.add(body, ui.heading(title, 24).apply { gravity = Gravity.CENTER }, 18)
         subtitle?.let {
@@ -694,7 +706,6 @@ class EdithPlusActivity : ComponentActivity() {
         ui.add(this, ui.heading("Time remaining"))
         ui.add(this, ui.text("Photograph the highlighted instruction in the instrument’s script window.", color = ui.muted), 10)
         addNotice(this)
-        addTrackingControls(this)
         if (catalogError) {
             ui.add(this, ui.button("Retry loading", primary = true) {
                 catalogError = false
@@ -799,9 +810,9 @@ class EdithPlusActivity : ComponentActivity() {
         row: (T) -> View,
         chosen: (T) -> Unit,
     ) {
-        ui.padding(body, 20, 12)
+        ui.padding(body, 16, 12)
         ui.add(body, ui.heading(title, 28))
-        subtitle?.let { ui.add(body, ui.text(it, 15, ui.mint), 8) }
+        subtitle?.let { ui.add(body, ui.text(it, 15, ui.accent), 8) }
         addNotice(body)
         val search = ui.search(searchHint, query)
         ui.add(body, search, 16)
@@ -816,9 +827,9 @@ class EdithPlusActivity : ComponentActivity() {
             adapter = rows
             divider = ColorDrawable(ui.outline)
             dividerHeight = ui.dp(1)
-            background = ui.rounded(ui.surface, 12)
+            background = ui.rounded(ui.surface, 18, ui.outline)
             clipToOutline = true
-            setSelector(ColorDrawable(ui.raised))
+            setSelector(ColorDrawable(ui.highlight))
             setOnItemClickListener { _, _, position, _ -> chosen(rows.getItem(position)) }
         }
         body.addView(list, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
@@ -861,6 +872,7 @@ class EdithPlusActivity : ComponentActivity() {
             cryoNote?.let { ui.add(this, ui.text(it, 15, ui.amber), 8) }
             ui.add(this, ui.text(timeSource(), 14, ui.muted), 8)
         }, 18)
+        addPlannerHandOff(this, current, timestamp)
         if (current.historical.milestones.isNotEmpty()) {
             ui.add(this, milestoneCard(current.historical.milestones, timestamp), 14)
         }
@@ -926,8 +938,6 @@ class EdithPlusActivity : ComponentActivity() {
                 ui.add(this, ui.button("Choose calling script") { navigate(Page.CALLERS) }, 10)
             }, 14)
         }
-        addTimingHistory(this, current, timestamp)
-        addTrackingControls(this, current)
         ui.add(this, ui.button("Select another line") { beginManual(Page.RESULT) }, 16)
         ui.add(this, ui.button("New scan", primary = true, action = ::reset), 8)
     }
@@ -942,17 +952,56 @@ class EdithPlusActivity : ComponentActivity() {
             ui.add(this, ui.text("No matching historical estimate for this instruction.", 15, ui.muted), 8)
         } else {
             val typical = if (estimate.typicalSeconds < 30) "Under 1 min" else "About ${roundedDuration(estimate.typicalSeconds)}"
-            ui.add(this, ui.text(typical, 36, ui.mint, bold = true), 8)
+            ui.add(this, ui.text(typical, 36, ui.accent, bold = true), 8)
             val lower = roundedDuration(estimate.lowerSeconds)
             val upper = roundedDuration(estimate.upperSeconds)
             val label = if (estimate.sampleCount == 1) "Estimated range" else "Historical range"
             val range = if (lower == upper) "$label around $lower" else "$label $lower to $upper"
             ui.add(this, ui.text(range, 15), 7)
-            if (estimate.confidence == HistoricalConfidence.LOW) {
-                ui.add(this, ui.text("Limited historical evidence", 13, ui.amber), 5)
-            }
+            // The number of past runs behind this estimate.
+            ui.add(this, ui.text("n = ${estimate.sampleCount}", 13, ui.muted), 5)
         }
         historical.note?.let { ui.add(this, ui.text(it, 14, ui.muted), 8) }
+    }
+
+    /** Offers to set the estimated end as the End time of a planner entry. */
+    private fun addPlannerHandOff(body: LinearLayout, current: Result, timestamp: Long) {
+        val estimate = current.historical.estimate ?: return
+        val script = current.selection.caller?.file ?: current.selection.file
+        val end = plannerEnd(timestamp, estimate.typicalSeconds)
+        ui.add(body, ui.card().apply {
+            ui.add(this, ui.label("EDiTH PLANNER"))
+            when {
+                // A child script's end is not the end of the measurement in the queue.
+                catalog?.parentLocations(script).orEmpty().isNotEmpty() -> ui.add(this, ui.text(
+                    "This estimate covers $script only. Choose the calling script to set the run’s end into EDiTH.",
+                    14,
+                    ui.muted,
+                ), 8)
+                end == null -> ui.add(this, ui.text(
+                    "The photo time is unknown, so there is no end time to set into EDiTH.",
+                    14,
+                    ui.muted,
+                ), 8)
+                else -> {
+                    ui.add(this, ui.text("Estimated end ${clockTime(end, timestamp)}", 17, bold = true), 8)
+                    ui.add(this, ui.text("Next, choose the calibration or sample in the queue.", 14, ui.muted), 5)
+                    ui.add(this, ui.button("Set into EDiTH", primary = true) {
+                        setResult(RESULT_OK, Intent()
+                            .putExtra(EXTRA_ESTIMATED_END, end)
+                            .putExtra(EXTRA_OBSERVED_AT, timestamp)
+                            .putExtra(EXTRA_SCRIPT, script))
+                        finish()
+                    }, 12)
+                }
+            }
+        }, 14)
+    }
+
+    /** The estimated end, rounded to the minute like planner times, or null without an observation time. */
+    private fun plannerEnd(timestamp: Long, seconds: Long): Long? {
+        if (timestamp <= 0 || seconds !in 0L..((Long.MAX_VALUE - timestamp) / 1_000 - 60)) return null
+        return (timestamp + seconds * 1_000 + 30_000) / 60_000 * 60_000
     }
 
     private fun milestoneCard(milestones: List<MilestoneEstimate>, timestamp: Long) = ui.card().apply {
@@ -961,23 +1010,62 @@ class EdithPlusActivity : ComponentActivity() {
                 RunMilestone.KF_TRAPPED -> "Gas trapped to KF"
                 RunMilestone.TURBO_SWITCH -> "Turbo switch possible"
             }
-            ui.add(this, ui.heading(label, 16), if (index == 0) 0 else 16)
+            val details = ui.column()
+            ui.add(details, ui.heading(label, 16))
             when (milestone.state) {
-                MilestoneState.REACHED -> ui.add(this, ui.text("Already reached", 15, ui.muted), 5)
-                MilestoneState.LIKELY_REACHED -> ui.add(this, ui.text("Likely reached", 15, ui.muted), 5)
-                MilestoneState.UNAVAILABLE -> ui.add(this, ui.text("Timing unavailable", 15, ui.muted), 5)
+                MilestoneState.REACHED -> ui.add(details, ui.text("Already reached", 15, ui.muted), 5)
+                MilestoneState.LIKELY_REACHED -> ui.add(details, ui.text("Likely reached", 15, ui.muted), 5)
+                MilestoneState.UNAVAILABLE -> ui.add(details, ui.text("Timing unavailable", 15, ui.muted), 5)
                 MilestoneState.UPCOMING -> {
                     val seconds = milestone.seconds
                     if (seconds == null || seconds < 0) {
-                        ui.add(this, ui.text("Timing unavailable", 15, ui.muted), 5)
+                        ui.add(details, ui.text("Timing unavailable", 15, ui.muted), 5)
                     } else {
                         val remaining = if (seconds == 0L) "Now" else "In ${roundedDuration(seconds)}"
-                        ui.add(this, ui.text(remaining, 19, ui.mint, bold = true), 5)
+                        ui.add(details, ui.text(remaining, 19, ui.accent, bold = true), 5)
                         val clock = milestoneClockTime(timestamp, seconds) ?: "Clock time unavailable"
-                        ui.add(this, ui.text(clock, 14, ui.muted), 4)
+                        ui.add(details, ui.text(clock, 14, ui.muted), 4)
                     }
                 }
             }
+            val entry = ui.row()
+            ui.weight(entry, details)
+            val seconds = milestone.seconds
+            if (milestone.state == MilestoneState.UPCOMING && seconds != null && timerSeconds(timestamp, seconds) != null) {
+                val timer = ui.iconButton(R.drawable.ic_set_timer, "Set timer for $label") {
+                    startTimer(label, timestamp, seconds)
+                }
+                // Align the clock face, not its touch area, with the card's right edge.
+                entry.addView(timer, LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+                ).apply { marginEnd = -ui.dp(12) })
+            }
+            ui.add(this, entry, if (index == 0) 0 else 16)
+        }
+    }
+
+    /** Whole seconds from now until a milestone seen at [timestamp], or null when unknown or past. */
+    private fun timerSeconds(timestamp: Long, seconds: Long): Long? {
+        if (timestamp <= 0 || seconds !in 1L..((Long.MAX_VALUE - timestamp) / 1_000 - 1)) return null
+        val remainingMillis = timestamp + seconds * 1_000 - System.currentTimeMillis()
+        return ((remainingMillis + 999) / 1_000).takeIf { it > 0 }
+    }
+
+    /** Starts a countdown in the device's clock app, which keeps running and rings outside EDiTH+. */
+    private fun startTimer(label: String, timestamp: Long, seconds: Long) {
+        val remaining = timerSeconds(timestamp, seconds)
+        if (remaining == null) {
+            Toast.makeText(this, "The estimated time for $label has passed.", Toast.LENGTH_LONG).show()
+            return
+        }
+        val timer = Intent(AlarmClock.ACTION_SET_TIMER)
+            .putExtra(AlarmClock.EXTRA_LENGTH, remaining.coerceAtMost(MAX_TIMER_SECONDS).toInt())
+            .putExtra(AlarmClock.EXTRA_MESSAGE, "EDiTH+ · $label")
+            .putExtra(AlarmClock.EXTRA_SKIP_UI, false)
+        try {
+            startActivity(timer)
+        } catch (_: ActivityNotFoundException) {
+            Toast.makeText(this, "No clock app on this device can set a timer.", Toast.LENGTH_LONG).show()
         }
     }
 
@@ -1017,85 +1105,6 @@ class EdithPlusActivity : ComponentActivity() {
 
     private fun splitCount(count: Int) = if (count == 1) "1 split" else "$count splits"
 
-    private fun addTimingHistory(body: LinearLayout, current: Result, timestamp: Long) {
-        val observations = TimingHistory.observedSeconds(applicationContext, current.historyKey)
-        if (observations.isEmpty()) return
-        ui.add(body, ui.card().apply {
-            ui.add(this, ui.label("YOUR RECORDED RUNS"))
-            if (observations.size == 1) {
-                ui.add(this, ui.text("Previous run from this line", 14, ui.muted), 8)
-                ui.add(this, ui.text(duration(observations.single()), 19, bold = true), 4)
-            } else {
-                val middle = observations.size / 2
-                val upper = observations[middle]
-                val median = if (observations.size % 2 == 0) {
-                    val lower = observations[middle - 1]
-                    lower + (upper - lower) / 2
-                } else {
-                    upper
-                }
-                val typical = maxOf(current.minimumSeconds, median)
-                ui.add(this, ui.text("Typical time from ${observations.size} past runs", 14, ui.muted), 8)
-                ui.add(this, ui.text(duration(typical), 19, bold = true), 4)
-                completionTime(timestamp, typical)?.let {
-                    ui.add(this, ui.text("Typical completion is $it", 14, ui.muted), 5)
-                }
-            }
-            ui.add(this, ui.text("Recorded elapsed times include any pauses.", 13, ui.muted), 6)
-        }, 14)
-    }
-
-    private fun addTrackingControls(body: LinearLayout, current: Result? = null) {
-        val context = applicationContext
-        val pending = TimingHistory.pendingLabel(context)
-        val timestamp = observationTime()
-        val live = photo == null || photo?.origin == Origin.CAMERA
-        val canTrack = current != null && live &&
-            timestamp in 1L..System.currentTimeMillis() && timestamp != trackedObservation
-        if (pending == null && !canTrack && trackingNotice == null) return
-        ui.add(body, ui.card().apply {
-            ui.add(this, ui.label("RUN TRACKING"))
-            if (pending != null) {
-                ui.add(this, ui.text(pending, 15, bold = true), 8)
-                ui.add(this, ui.button("Mark finished now", primary = true) {
-                    val now = System.currentTimeMillis()
-                    val earliest = TimingHistory.earliestFinishAt(context)
-                    trackingNotice = when {
-                        earliest != null && now < earliest ->
-                            "This finish time is too early to record. Mark the run finished once the script completes."
-                        TimingHistory.finish(context, now) -> "Run time saved."
-                        else -> "Could not record this finish time."
-                    }
-                    render()
-                }, 10)
-                ui.add(this, ui.navigationButton("Cancel tracking") {
-                    TimingHistory.forgetPending(context)
-                    trackedObservation = 0
-                    trackingNotice = "Tracking canceled."
-                    render()
-                }, 4)
-            } else if (canTrack) {
-                ui.add(this, ui.text("Optionally record when this run finishes.", 14, ui.muted), 8)
-                ui.add(this, ui.button("Track this run") {
-                    if (TimingHistory.pendingLabel(context) == null && timestamp <= System.currentTimeMillis()) {
-                        val selected = current.selection
-                        val caller = selected.caller
-                        val label = if (caller == null) {
-                            "${selected.file} · line ${selected.line}"
-                        } else {
-                            "${caller.file} · observed ${selected.file} line ${selected.line}"
-                        }
-                        TimingHistory.track(context, current.historyKey, label, timestamp, current.minimumSeconds)
-                        trackedObservation = timestamp
-                        trackingNotice = null
-                    }
-                    render()
-                }, 10)
-            }
-            trackingNotice?.let { ui.add(this, ui.text(it, 14, ui.muted), 8) }
-        }, 14)
-    }
-
     private fun callersPage() = pageContent().apply {
         val observed = requireNotNull(selection)
         ui.add(this, ui.heading("Choose calling script", 28))
@@ -1117,7 +1126,7 @@ class EdithPlusActivity : ComponentActivity() {
     }
 
     private fun photoPage(body: LinearLayout, bitmap: Bitmap) {
-        ui.padding(body, 20, 12)
+        ui.padding(body, 16, 12)
         ui.add(body, ui.heading("Instrument photo", 28))
         val viewer = PhotoView(this, bitmap)
         body.addView(viewer, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
@@ -1149,18 +1158,16 @@ class EdithPlusActivity : ComponentActivity() {
 
     private fun milestoneClockTime(timestamp: Long, seconds: Long): String? {
         if (timestamp <= 0 || seconds !in 0L..((Long.MAX_VALUE - timestamp) / 1_000)) return null
-        val observed = Instant.ofEpochMilli(timestamp).atZone(ZoneId.systemDefault())
-        val target = observed.plusSeconds(seconds)
-        val pattern = if (target.toLocalDate() == observed.toLocalDate()) "HH:mm" else "d MMM yyyy, HH:mm"
-        return DateTimeFormatter.ofPattern(pattern, Locale.getDefault()).format(target)
+        return clockTime(timestamp + seconds * 1_000, timestamp)
     }
 
-    private fun completionTime(timestamp: Long, seconds: Long): String? =
-        if (timestamp > 0 && seconds in 1L..((Long.MAX_VALUE - timestamp) / 1_000)) {
-            time(Date(timestamp + seconds * 1_000))
-        } else {
-            null
-        }
+    /** Local clock time of [epochMillis], with the date when it falls on another day than [reference]. */
+    private fun clockTime(epochMillis: Long, reference: Long): String {
+        val zone = ZoneId.systemDefault()
+        val target = Instant.ofEpochMilli(epochMillis).atZone(zone)
+        val sameDay = target.toLocalDate() == Instant.ofEpochMilli(reference).atZone(zone).toLocalDate()
+        return DateTimeFormatter.ofPattern(if (sameDay) "HH:mm" else "d MMM yyyy, HH:mm", Locale.getDefault()).format(target)
+    }
 
     private fun timeSource(): String {
         val source = photo

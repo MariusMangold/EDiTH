@@ -5,6 +5,7 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Looper
+import android.provider.AlarmClock
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
@@ -60,7 +61,7 @@ class EdithPlusActivityTest {
 
     @Before
     fun launch() {
-        // Drive frames with the test clock, including when a tracking test skips hours ahead.
+        // Drive frames with the test clock, including when a test skips ahead.
         ShadowChoreographer.setPaused(true)
         controller = Robolectric.buildActivity(EdithPlusActivity::class.java).setup()
         awaitText("110 scripts on this device")
@@ -98,44 +99,55 @@ class EdithPlusActivityTest {
     }
 
     @Test
-    fun finishAndCancelTrackingFromHomeAndResult() {
+    fun clockIconStartsATimerUntilTheUpcomingMilestone() {
         showCalibrationEstimate()
-        assertNull(findText("Mark finished now"))
-        click("Track this run")
-        assertText("Mark finished now")
-        assertNull(findText("Track this run"))
-        click("Mark finished now")
-        assertText("This finish time is too early to record. Mark the run finished once the script completes.")
-        assertText("Mark finished now")
-        assertNull(findText("Previous run from this line"))
+        val turbo = assessmentAt("cal5small.s54", 336).milestones.single { it.milestone == RunMilestone.TURBO_SWITCH }
+        assertEquals(MilestoneState.UPCOMING, turbo.state)
+        assertNull("A reached milestone offers no timer", findDescription("Set timer for Gas trapped to KF"))
 
-        // The finish action stays available after leaving the result.
+        // The countdown runs to the milestone's clock time, so time spent on the result counts.
+        ShadowSystemClock.advanceBy(Duration.ofMinutes(10))
+        val icon = findDescription("Set timer for Turbo switch possible")
+        assertNotNull("The upcoming milestone should offer a timer", icon)
+        assertTrue(requireNotNull(icon).performClick())
+
+        val timer = requireNotNull(shadowOf(activity).nextStartedActivity) { "No timer was requested" }
+        assertEquals(AlarmClock.ACTION_SET_TIMER, timer.action)
+        assertEquals(requireNotNull(turbo.seconds).toInt() - 600, timer.getIntExtra(AlarmClock.EXTRA_LENGTH, 0))
+        assertEquals("EDiTH+ · Turbo switch possible", timer.getStringExtra(AlarmClock.EXTRA_MESSAGE))
+        assertEquals(false, timer.getBooleanExtra(AlarmClock.EXTRA_SKIP_UI, true))
+    }
+
+    @Test
+    fun setIntoEdithReturnsTheEstimatedEndToThePlanner() {
+        val selectedAround = showCalibrationEstimate().toInstant().toEpochMilli()
+        val estimate = requireNotNull(assessmentAt("cal5small.s54", 336).estimate)
+
+        click("Set into EDiTH")
+        assertTrue("EDiTH+ returns to the planner", activity.isFinishing)
+        val planner = shadowOf(activity)
+        assertEquals(Activity.RESULT_OK, planner.resultCode)
+        val result = requireNotNull(planner.resultIntent)
+        val observed = result.getLongExtra(EdithPlusActivity.EXTRA_OBSERVED_AT, 0)
+        assertTrue("The line selection time is returned", observed in selectedAround..selectedAround + 1_000)
+        // The end is the observation plus the typical remaining time, rounded to the minute.
+        val end = (observed + estimate.typicalSeconds * 1_000 + 30_000) / 60_000 * 60_000
+        assertEquals(end, result.getLongExtra(EdithPlusActivity.EXTRA_ESTIMATED_END, 0))
+        assertEquals("cal5small.s54", result.getStringExtra(EdithPlusActivity.EXTRA_SCRIPT))
+
+        val endTime = Instant.ofEpochMilli(end).atZone(ZoneId.systemDefault())
+        val sameDay = endTime.toLocalDate() == Instant.ofEpochMilli(observed).atZone(ZoneId.systemDefault()).toLocalDate()
+        val pattern = if (sameDay) "HH:mm" else "d MMM yyyy, HH:mm"
+        assertText("Estimated end ${endTime.format(DateTimeFormatter.ofPattern(pattern, Locale.getDefault()))}")
+    }
+
+    @Test
+    fun resultAndHomeOfferNoRunTracking() {
+        showCalibrationEstimate()
+        assertNoRunTracking()
         click("New scan")
         assertText("110 scripts on this device")
-        assertText("cal5small.s54 · line 336")
-        ShadowSystemClock.advanceBy(Duration.ofHours(1))
-        click("Mark finished now")
-        assertText("Run time saved.")
-        assertNull(findText("Mark finished now"))
-
-        showCalibrationEstimate()
-        assertText("Previous run from this line")
-        assertText("1 hr")
-        click("Track this run")
-        ShadowSystemClock.advanceBy(Duration.ofMinutes(70))
-        click("Mark finished now")
-        assertText("Typical time from 2 past runs")
-        assertText("1 hr 5 min")
-        assertHistoricalOnly()
-        assertText("Recorded elapsed times include any pauses.")
-
-        click("New scan")
-        showCalibrationEstimate()
-        click("Track this run")
-        click("Cancel tracking")
-        assertText("Tracking canceled.")
-        assertNull(findText("Mark finished now"))
-        assertText("Typical time from 2 past runs")
+        assertNoRunTracking()
     }
 
     @Test
@@ -333,6 +345,8 @@ class EdithPlusActivityTest {
         val upper = roundedTime(estimate.upperSeconds)
         val label = if (estimate.sampleCount == 1) "Estimated range" else "Historical range"
         assertText(if (lower == upper) "$label around $lower" else "$label $lower to $upper")
+        assertText("n = ${estimate.sampleCount}")
+        assertNull(findText("Limited historical evidence"))
     }
 
     private fun assertMilestones(expected: HistoricalAssessment, observation: ZonedDateTime?) {
@@ -381,6 +395,14 @@ class EdithPlusActivityTest {
             hours > 0 -> "$hours hr"
             minutes > 0 -> "$minutes min"
             else -> "under 1 min"
+        }
+    }
+
+    private fun findDescription(value: String) = views().firstOrNull { it.contentDescription?.toString() == value }
+
+    private fun assertNoRunTracking() {
+        for (label in listOf("RUN TRACKING", "Track this run", "Mark finished now", "YOUR RECORDED RUNS")) {
+            assertNull("'$label' should not be shown", findText(label))
         }
     }
 

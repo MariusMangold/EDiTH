@@ -55,6 +55,11 @@
     <string name="set_actual_end">Set actual End time</string>
     <string name="actual_end_saved">Actual End time saved</string>
     <string name="invalid_actual_end">End time must be after this entry started.</string>
+    <string name="estimate_target_title">Set estimated end %1$s for</string>
+    <string name="estimate_entry_choice">%1$d · %2$s · ends %3$s</string>
+    <string name="set_end_time">Set End time</string>
+    <string name="estimated_end_saved">Estimated End time set</string>
+    <string name="estimate_needs_queue">Add the calibration or sample to the queue, then set the estimate into EDiTH.</string>
     <string name="notification_channel_name">EDiTH reminders</string>
     <string name="notification_channel_description">Reminders for Turbo switch and Sample opening times</string>
     <string name="turbo_reminder_title">Turbo switch in 5 minutes</string>

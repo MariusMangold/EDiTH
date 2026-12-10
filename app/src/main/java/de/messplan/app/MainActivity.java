@@ -73,6 +73,7 @@ public class MainActivity extends Activity {
     private static final long NO_OPEN_OVERRIDE = Long.MIN_VALUE;
     private static final int NOTIFICATION_PERMISSION_REQUEST_CODE = 1201;
     private static final int LOAD_PLAN_REQUEST_CODE = 1401;
+    private static final int EDITH_PLUS_REQUEST_CODE = 1501;
     private static final int MAX_PLAN_FILE_BYTES = 1_000_000;
 
     private static final DateTimeFormatter TIME_FORMAT =
@@ -172,6 +173,14 @@ public class MainActivity extends Activity {
                 && data != null
                 && data.getData() != null) {
             requestLoadPlan(data.getData());
+        } else if (requestCode == EDITH_PLUS_REQUEST_CODE
+                && resultCode == RESULT_OK
+                && data != null
+                && data.hasExtra(EdithPlusActivity.EXTRA_ESTIMATED_END)) {
+            offerEstimatedEnd(
+                    data.getLongExtra(EdithPlusActivity.EXTRA_ESTIMATED_END, 0L),
+                    data.getLongExtra(EdithPlusActivity.EXTRA_OBSERVED_AT, 0L)
+            );
         }
     }
 
@@ -193,8 +202,10 @@ public class MainActivity extends Activity {
     }
 
     private void configureActions() {
-        findViewById(R.id.edithPlusButton).setOnClickListener(view ->
-                startActivity(new Intent(this, EdithPlusActivity.class)));
+        findViewById(R.id.edithPlusButton).setOnClickListener(view -> startActivityForResult(
+                new Intent(this, EdithPlusActivity.class),
+                EDITH_PLUS_REQUEST_CODE
+        ));
         addSmallButton.setOnClickListener(
                 view -> addMeasurement(MeasurementType.SMALL_CAL));
         addBigButton.setOnClickListener(
@@ -358,6 +369,10 @@ public class MainActivity extends Activity {
     }
 
     private void saveActualEndTime(int index, ZonedDateTime actualEnd) {
+        saveActualEndTime(index, actualEnd, R.string.actual_end_saved);
+    }
+
+    private void saveActualEndTime(int index, ZonedDateTime actualEnd, int savedMessage) {
         List<ScheduleCalculator.ScheduleEntry> entries = ScheduleCalculator.calculate(
                 startTime,
                 queue,
@@ -374,9 +389,78 @@ public class MainActivity extends Activity {
         renderSchedule();
         Toast.makeText(
                 this,
-                R.string.actual_end_saved,
+                savedMessage,
                 Toast.LENGTH_SHORT
         ).show();
+    }
+
+    /** Lets the user choose which queue entry ends at the time EDiTH+ estimated. */
+    private void offerEstimatedEnd(long endEpochMillis, long observedEpochMillis) {
+        if (queue.isEmpty()) {
+            Toast.makeText(this, R.string.estimate_needs_queue, Toast.LENGTH_LONG).show();
+            return;
+        }
+        ZonedDateTime estimatedEnd = Instant.ofEpochMilli(endEpochMillis)
+                .atZone(ZoneId.systemDefault());
+        List<ScheduleCalculator.ScheduleEntry> entries = ScheduleCalculator.calculate(
+                startTime,
+                queue,
+                actualOpenTimes(),
+                actualTurboTimes(),
+                actualEndTimes()
+        );
+        String[] choices = new String[entries.size()];
+        for (int index = 0; index < entries.size(); index++) {
+            String customName = calibrationNames.get(index);
+            choices[index] = getString(
+                    R.string.estimate_entry_choice,
+                    index + 1,
+                    customName.isEmpty() ? queue.get(index).getDisplayName() : customName,
+                    singleLine(formatMoment(entries.get(index).getEnd()))
+            );
+        }
+        int[] chosen = {suggestedEntry(entries, observedEpochMillis)};
+        new AlertDialog.Builder(this)
+                .setTitle(getString(
+                        R.string.estimate_target_title,
+                        singleLine(formatMoment(estimatedEnd))
+                ))
+                .setSingleChoiceItems(choices, chosen[0], (dialog, which) -> chosen[0] = which)
+                .setNegativeButton(R.string.cancel, null)
+                .setPositiveButton(R.string.set_end_time, (dialog, which) -> saveActualEndTime(
+                        chosen[0],
+                        estimatedEnd,
+                        R.string.estimated_end_saved
+                ))
+                .show();
+    }
+
+    /** The entry running when EDiTH+ observed the script, else the next one to end. */
+    static int suggestedEntry(
+            List<ScheduleCalculator.ScheduleEntry> entries,
+            long observedEpochMillis
+    ) {
+        if (observedEpochMillis <= 0) {
+            return 0;
+        }
+        Instant observed = Instant.ofEpochMilli(observedEpochMillis);
+        for (int index = 0; index < entries.size(); index++) {
+            ScheduleCalculator.ScheduleEntry entry = entries.get(index);
+            if (!observed.isBefore(entry.getOpen().toInstant())
+                    && observed.isBefore(entry.getEnd().toInstant())) {
+                return index;
+            }
+        }
+        for (int index = 0; index < entries.size(); index++) {
+            if (entries.get(index).getEnd().toInstant().isAfter(observed)) {
+                return index;
+            }
+        }
+        return entries.size() - 1;
+    }
+
+    private static String singleLine(String moment) {
+        return moment.replace('\n', ' ');
     }
 
     private ZonedDateTime closestTimeToReference(

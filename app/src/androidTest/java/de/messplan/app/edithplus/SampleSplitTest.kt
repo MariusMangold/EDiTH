@@ -116,7 +116,8 @@ class SampleSplitTest {
         ActivityScenario.launch(EdithPlusActivity::class.java).use { screen ->
             screen.awaitLabels("110 scripts on this device")
             screen.click("Try example photo")
-            val labels = screen.awaitLabels("cal5small.s54 · line 336")
+            // Cold-start OCR on the software emulator can take several minutes.
+            val labels = screen.awaitLabels("cal5small.s54 · line 336", timeoutMillis = 420_000L)
             assertHistoricalOnly(labels)
             assertTrue("Example photo · capture time unavailable" in labels)
             assertTrue("Gas trapped to KF" in labels && "Already reached" in labels)
@@ -183,6 +184,7 @@ class SampleSplitTest {
         return listOf(
             if (estimate.typicalSeconds < 30) "Under 1 min" else "About ${roundedTime(estimate.typicalSeconds)}",
             if (lower == upper) "$label around $lower" else "$label $lower to $upper",
+            "n = ${estimate.sampleCount}",
         )
     }
 
@@ -230,6 +232,7 @@ class SampleSplitTest {
 
     private fun assertHistoricalOnly(labels: List<String>) {
         assertTrue("The historical estimate should be shown: $labels", "HISTORICAL ESTIMATE" in labels)
+        assertTrue("Evidence is shown as n only: $labels", "Limited historical evidence" !in labels)
         assertTrue("The result should show one estimate: $labels", labels.none {
             it == "AT LEAST" || it.startsWith("Earliest ") || it.startsWith("Future fixed waits ") ||
                 it.startsWith("Based on ") || it.startsWith("Typical completion around ")
@@ -257,8 +260,11 @@ class SampleSplitTest {
         }
     }
 
-    private fun ActivityScenario<EdithPlusActivity>.awaitLabels(label: String): List<String> {
-        val deadline = SystemClock.elapsedRealtime() + 120_000L
+    private fun ActivityScenario<EdithPlusActivity>.awaitLabels(
+        label: String,
+        timeoutMillis: Long = 120_000L,
+    ): List<String> {
+        val deadline = SystemClock.elapsedRealtime() + timeoutMillis
         var labels = emptyList<String>()
         do {
             onActivity { activity ->
