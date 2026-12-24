@@ -18,8 +18,8 @@ android {
         applicationId 'de.messplan.app'
         minSdk 26
         targetSdk 35
-        versionCode 14
-        versionName '1.4'
+        versionCode 15
+        versionName '1.5'
 
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
     }
@@ -94,6 +94,7 @@ dependencies {
     implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0'
     implementation 'com.google.mlkit:text-recognition:16.0.1'
 
+    testImplementation 'com.squareup.okhttp3:mockwebserver:4.12.0'
     testImplementation 'junit:junit:4.13.2'
     testImplementation 'org.jetbrains.kotlin:kotlin-test-junit:2.0.21'
     testImplementation 'org.robolectric:robolectric:4.15.1'

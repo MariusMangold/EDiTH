@@ -56,6 +56,8 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 public class MainActivity extends Activity {
     private static final String PREFS_NAME = "measurement_schedule";
@@ -82,6 +84,8 @@ public class MainActivity extends Activity {
             DateTimeFormatter.ofPattern("EEE, MMM dd, yyyy", Locale.ENGLISH);
     private static final DateTimeFormatter FILE_NAME_FORMAT =
             DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss", Locale.ENGLISH);
+    private static final DateTimeFormatter SYNC_FORMAT =
+            DateTimeFormatter.ofPattern("EEE, MMM dd, HH:mm", Locale.ENGLISH);
 
     private final List<MeasurementType> queue = new ArrayList<>();
     private final List<String> calibrationNames = new ArrayList<>();
@@ -89,10 +93,12 @@ public class MainActivity extends Activity {
     private final List<Long> turboOverrides = new ArrayList<>();
     private final List<Long> endOverrides = new ArrayList<>();
     private final Handler clockHandler = new Handler(Looper.getMainLooper());
+    private final ExecutorService syncExecutor = Executors.newSingleThreadExecutor();
 
     private SharedPreferences preferences;
     private ZonedDateTime startTime;
     private boolean manualStart;
+    private boolean syncing;
 
     private TextView startTimeText;
     private TextView startDateText;
@@ -107,6 +113,9 @@ public class MainActivity extends Activity {
     private Button addBigButton;
     private Button addSampleButton;
     private Button sharePlanButton;
+    private Button uploadPlanButton;
+    private Button downloadPlanButton;
+    private TextView syncStatusText;
     private ImageView statusLogo;
 
     private final Runnable clockUpdater = new Runnable() {
@@ -159,6 +168,12 @@ public class MainActivity extends Activity {
     }
 
     @Override
+    protected void onDestroy() {
+        syncExecutor.shutdown(); // An upload that has started still finishes.
+        super.onDestroy();
+    }
+
+    @Override
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         setIntent(intent);
@@ -198,6 +213,9 @@ public class MainActivity extends Activity {
         addBigButton = findViewById(R.id.addBigButton);
         addSampleButton = findViewById(R.id.addMeasurementButton);
         sharePlanButton = findViewById(R.id.sharePlanButton);
+        uploadPlanButton = findViewById(R.id.uploadPlanButton);
+        downloadPlanButton = findViewById(R.id.downloadPlanButton);
+        syncStatusText = findViewById(R.id.syncStatusText);
         statusLogo = findViewById(R.id.statusLogo);
     }
 
@@ -216,6 +234,9 @@ public class MainActivity extends Activity {
         useNowButton.setOnClickListener(view -> useCurrentDeviceTime());
         findViewById(R.id.loadPlanButton).setOnClickListener(view -> openPlanPicker());
         sharePlanButton.setOnClickListener(view -> sharePlan());
+        uploadPlanButton.setOnClickListener(view ->
+                uploadPlan(SyncSettings.load(this).version));
+        downloadPlanButton.setOnClickListener(view -> downloadPlan());
         findViewById(R.id.settingsButton).setOnClickListener(view ->
                 startActivity(new Intent(this, SettingsActivity.class)));
         clearButton.setOnClickListener(view -> confirmClearQueue());
@@ -613,63 +634,194 @@ public class MainActivity extends Activity {
 
     private void loadPlan(Uri uri) {
         try {
-            ScheduleFileCodec.Plan plan = ScheduleFileCodec.decode(readPlanText(uri));
-
-            DurationSettings.saveMinutes(
-                    this,
-                    MeasurementType.SMALL_CAL,
-                    plan.getSmallCalMinutes()
-            );
-            DurationSettings.saveMinutes(
-                    this,
-                    MeasurementType.BIG_CAL,
-                    plan.getBigCalMinutes()
-            );
-            DurationSettings.saveMinutes(
-                    this,
-                    MeasurementType.SAMPLE,
-                    plan.getSampleMinutes()
-            );
-            DurationSettings.apply(this);
-
-            CalibrationNameDialog editor = (CalibrationNameDialog) getFragmentManager()
-                    .findFragmentByTag(CalibrationNameDialog.TAG);
-            if (editor != null) {
-                editor.dismiss();
-            }
-            queue.clear();
-            calibrationNames.clear();
-            openOverrides.clear();
-            turboOverrides.clear();
-            endOverrides.clear();
-            for (ScheduleFileCodec.Entry entry : plan.getEntries()) {
-                queue.add(entry.getType());
-                calibrationNames.add(entry.getCustomName());
-                openOverrides.add(entry.getOpenEpochMillis() == null
-                        ? NO_OPEN_OVERRIDE
-                        : entry.getOpenEpochMillis());
-                turboOverrides.add(entry.getTurboEpochMillis() == null
-                        ? NO_OPEN_OVERRIDE
-                        : entry.getTurboEpochMillis());
-                endOverrides.add(entry.getEndEpochMillis() == null
-                        ? NO_OPEN_OVERRIDE
-                        : entry.getEndEpochMillis());
-            }
-
-            if (queue.isEmpty()) {
-                startTime = currentDeviceMinute();
-                manualStart = false;
-            } else {
-                startTime = Instant.ofEpochMilli(plan.getStartEpochMillis())
-                        .atZone(ZoneId.systemDefault());
-                manualStart = plan.isManualStart();
-            }
-            saveState();
-            renderSchedule();
+            applyPlan(ScheduleFileCodec.decode(readPlanText(uri)));
             Toast.makeText(this, R.string.plan_loaded, Toast.LENGTH_SHORT).show();
         } catch (IOException | IllegalArgumentException exception) {
             Toast.makeText(this, R.string.plan_load_failed, Toast.LENGTH_LONG).show();
         }
+    }
+
+    private void applyPlan(ScheduleFileCodec.Plan plan) {
+        DurationSettings.saveMinutes(
+                this,
+                MeasurementType.SMALL_CAL,
+                plan.getSmallCalMinutes()
+        );
+        DurationSettings.saveMinutes(
+                this,
+                MeasurementType.BIG_CAL,
+                plan.getBigCalMinutes()
+        );
+        DurationSettings.saveMinutes(
+                this,
+                MeasurementType.SAMPLE,
+                plan.getSampleMinutes()
+        );
+        DurationSettings.apply(this);
+
+        CalibrationNameDialog editor = (CalibrationNameDialog) getFragmentManager()
+                .findFragmentByTag(CalibrationNameDialog.TAG);
+        if (editor != null) {
+            editor.dismiss();
+        }
+        queue.clear();
+        calibrationNames.clear();
+        openOverrides.clear();
+        turboOverrides.clear();
+        endOverrides.clear();
+        for (ScheduleFileCodec.Entry entry : plan.getEntries()) {
+            queue.add(entry.getType());
+            calibrationNames.add(entry.getCustomName());
+            openOverrides.add(entry.getOpenEpochMillis() == null
+                    ? NO_OPEN_OVERRIDE
+                    : entry.getOpenEpochMillis());
+            turboOverrides.add(entry.getTurboEpochMillis() == null
+                    ? NO_OPEN_OVERRIDE
+                    : entry.getTurboEpochMillis());
+            endOverrides.add(entry.getEndEpochMillis() == null
+                    ? NO_OPEN_OVERRIDE
+                    : entry.getEndEpochMillis());
+        }
+
+        if (queue.isEmpty()) {
+            startTime = currentDeviceMinute();
+            manualStart = false;
+        } else {
+            startTime = Instant.ofEpochMilli(plan.getStartEpochMillis())
+                    .atZone(ZoneId.systemDefault());
+            manualStart = plan.isManualStart();
+        }
+        saveState();
+        renderSchedule();
+    }
+
+    /** Uploads the plan unless somebody else has uploaded since the given server version. */
+    private void uploadPlan(int baseVersion) {
+        if (queue.isEmpty()) {
+            return;
+        }
+        String plan;
+        try {
+            plan = ScheduleFileCodec.encode(currentPlanFile());
+        } catch (IllegalArgumentException exception) {
+            Toast.makeText(this, R.string.plan_share_failed, Toast.LENGTH_LONG).show();
+            return;
+        }
+        SyncSettings settings = SyncSettings.load(this);
+        sync(settings, () -> {
+            try {
+                SyncClient.RemotePlan uploaded = new SyncClient(settings).upload(plan, baseVersion);
+                settings.saveVersion(this, uploaded);
+                return () -> Toast.makeText(this, R.string.plan_uploaded, Toast.LENGTH_SHORT).show();
+            } catch (SyncClient.ConflictException conflict) {
+                return () -> confirmOverwrite(conflict.current);
+            }
+        });
+    }
+
+    private void confirmOverwrite(SyncClient.RemotePlan current) {
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.sync_conflict_title)
+                .setMessage(getString(R.string.sync_conflict_message,
+                        current.device, formatSyncTime(current.uploadedAt)))
+                .setNegativeButton(R.string.cancel, null)
+                .setPositiveButton(R.string.overwrite, (dialog, which) -> uploadPlan(current.version))
+                .show();
+    }
+
+    private void downloadPlan() {
+        SyncSettings settings = SyncSettings.load(this);
+        sync(settings, () -> {
+            SyncClient.RemotePlan remote = new SyncClient(settings).download();
+            if (remote == null) {
+                return () -> Toast.makeText(this, R.string.sync_no_plan, Toast.LENGTH_LONG).show();
+            }
+            ScheduleFileCodec.Plan plan;
+            try {
+                plan = ScheduleFileCodec.decode(remote.plan);
+            } catch (IllegalArgumentException exception) {
+                return () -> Toast.makeText(this, R.string.sync_invalid_plan, Toast.LENGTH_LONG).show();
+            }
+            return () -> confirmDownload(settings, remote, plan);
+        });
+    }
+
+    private void confirmDownload(SyncSettings settings, SyncClient.RemotePlan remote,
+                                 ScheduleFileCodec.Plan plan) {
+        int count = plan.getEntries().size();
+        new AlertDialog.Builder(this)
+                .setTitle(getString(R.string.sync_download_title, remote.device))
+                .setMessage(getString(R.string.sync_download_message,
+                        formatSyncTime(remote.uploadedAt),
+                        getResources().getQuantityString(R.plurals.measurement_count, count, count)))
+                .setNegativeButton(R.string.cancel, null)
+                .setPositiveButton(R.string.replace, (dialog, which) -> {
+                    applyPlan(plan);
+                    settings.saveVersion(this, remote);
+                    renderSync();
+                    Toast.makeText(this, R.string.plan_loaded, Toast.LENGTH_SHORT).show();
+                })
+                .show();
+    }
+
+    private interface SyncTask {
+        /** Runs in the background and returns what to do with the result on the main thread. */
+        Runnable run() throws IOException;
+    }
+
+    private void sync(SyncSettings settings, SyncTask task) {
+        if (!settings.isConfigured()) {
+            Toast.makeText(this, R.string.sync_not_configured, Toast.LENGTH_LONG).show();
+            startActivity(new Intent(this, SettingsActivity.class));
+            return;
+        }
+        if (syncing) {
+            return;
+        }
+        syncing = true;
+        renderSync();
+        syncExecutor.execute(() -> {
+            Runnable result;
+            try {
+                result = task.run();
+            } catch (IOException exception) {
+                int message = SyncClient.errorMessage(exception);
+                result = () -> Toast.makeText(this, message, Toast.LENGTH_LONG).show();
+            }
+            Runnable finish = result;
+            clockHandler.post(() -> {
+                if (isDestroyed()) {
+                    return;
+                }
+                syncing = false;
+                renderSync();
+                finish.run();
+            });
+        });
+    }
+
+    private void renderSync() {
+        boolean canUpload = !syncing && !queue.isEmpty();
+        uploadPlanButton.setEnabled(canUpload);
+        uploadPlanButton.setAlpha(canUpload ? 1.0f : 0.45f);
+        downloadPlanButton.setEnabled(!syncing);
+        downloadPlanButton.setAlpha(syncing ? 0.45f : 1.0f);
+
+        SyncSettings settings = SyncSettings.load(this);
+        if (syncing) {
+            syncStatusText.setText(R.string.sync_running);
+        } else if (!settings.isConfigured()) {
+            syncStatusText.setText(R.string.sync_not_configured);
+        } else if (settings.version == 0) {
+            syncStatusText.setText(R.string.sync_never);
+        } else {
+            syncStatusText.setText(getString(
+                    R.string.sync_last_version, formatSyncTime(settings.syncedAt)));
+        }
+    }
+
+    private static String formatSyncTime(long epochMillis) {
+        return SYNC_FORMAT.format(Instant.ofEpochMilli(epochMillis).atZone(ZoneId.systemDefault()));
     }
 
     private String readPlanText(Uri uri) throws IOException {
@@ -713,6 +865,7 @@ public class MainActivity extends Activity {
         clearButton.setVisibility(count == 0 ? View.GONE : View.VISIBLE);
         sharePlanButton.setEnabled(count > 0);
         sharePlanButton.setAlpha(count > 0 ? 1.0f : 0.45f);
+        renderSync();
 
         boolean startTimeEditable = !hasActualEvent();
         setStartButton.setEnabled(startTimeEditable);

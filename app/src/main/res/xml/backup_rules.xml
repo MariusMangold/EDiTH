@@ -1,3 +1,4 @@
 <full-backup-content>
     <exclude domain="sharedpref" path="timing-history.xml" />
+    <exclude domain="sharedpref" path="sync_settings.xml" />
 </full-backup-content>

@@ -1,10 +1,18 @@
 package de.messplan.app;
 
 import android.app.Activity;
+import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.view.View;
+import android.widget.Button;
 import android.widget.EditText;
 import android.widget.Switch;
+import android.widget.TextView;
 import android.widget.Toast;
+
+import java.io.IOException;
 
 public class SettingsActivity extends Activity {
     private EditText smallCalHours;
@@ -15,6 +23,11 @@ public class SettingsActivity extends Activity {
     private EditText sampleMinutes;
     private Switch notificationSwitch;
     private Switch dayOffsetSwitch;
+    private EditText syncServer;
+    private EditText syncCode;
+    private EditText syncDevice;
+    private Button saveSyncButton;
+    private TextView syncTestResult;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -61,6 +74,61 @@ public class SettingsActivity extends Activity {
                 TimeDisplaySettings.setUseDayOffsets(this, enabled));
 
         loadValues();
+        configureSync();
+    }
+
+    private void configureSync() {
+        syncServer = findViewById(R.id.syncServer);
+        syncCode = findViewById(R.id.syncCode);
+        syncDevice = findViewById(R.id.syncDevice);
+        saveSyncButton = findViewById(R.id.saveSyncButton);
+        syncTestResult = findViewById(R.id.syncTestResult);
+
+        SyncSettings settings = SyncSettings.load(this);
+        syncServer.setText(settings.server);
+        syncCode.setText(settings.code);
+        syncDevice.setText(settings.device);
+        syncDevice.setHint(Build.MODEL);
+        saveSyncButton.setOnClickListener(view -> saveAndTestSync());
+    }
+
+    private void saveAndTestSync() {
+        String server = SyncSettings.normalizeServer(syncServer.getText().toString());
+        String code = SyncSettings.normalizeCode(syncCode.getText().toString());
+        if (server == null) {
+            showSyncResult(R.string.sync_invalid_server);
+            return;
+        }
+        if (code.isEmpty()) {
+            showSyncResult(R.string.sync_missing_code);
+            return;
+        }
+        SyncSettings.save(this, server, code, syncDevice.getText().toString());
+        syncServer.setText(server);
+
+        SyncSettings settings = SyncSettings.load(this);
+        saveSyncButton.setEnabled(false);
+        showSyncResult(R.string.sync_testing);
+        new Thread(() -> {
+            int result;
+            try {
+                result = new SyncClient(settings).download() == null
+                        ? R.string.sync_connected_empty
+                        : R.string.sync_connected;
+            } catch (IOException exception) {
+                result = SyncClient.errorMessage(exception);
+            }
+            int message = result;
+            new Handler(Looper.getMainLooper()).post(() -> {
+                saveSyncButton.setEnabled(true);
+                showSyncResult(message);
+            });
+        }, "sync-test").start();
+    }
+
+    private void showSyncResult(int message) {
+        syncTestResult.setText(message);
+        syncTestResult.setVisibility(View.VISIBLE);
     }
 
     private void loadValues() {

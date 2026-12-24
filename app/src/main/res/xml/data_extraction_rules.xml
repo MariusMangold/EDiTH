@@ -1,8 +1,10 @@
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="sharedpref" path="timing-history.xml" />
+        <exclude domain="sharedpref" path="sync_settings.xml" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="sharedpref" path="timing-history.xml" />
+        <exclude domain="sharedpref" path="sync_settings.xml" />
     </device-transfer>
 </data-extraction-rules>

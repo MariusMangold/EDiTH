@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Lets debug builds sync with a server on this computer, e.g. http://10.0.2.2:5000. -->
+    <application android:usesCleartextTraffic="true" />
+</manifest>

@@ -10,3 +10,4 @@ __pycache__/
 /FULL OUTPUTS/
 *.keystore
 *.jks
+/server/edith_sync_data/
