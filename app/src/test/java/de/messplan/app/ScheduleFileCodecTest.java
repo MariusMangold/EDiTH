@@ -84,7 +84,7 @@ public class ScheduleFileCodecTest {
     }
 
     @Test
-    public void namedPlanKeepsUnicodeSeparatorsDuplicateCalibrationsAndEventTimes() {
+    public void namedPlanKeepsUnicodeSeparatorsDuplicateEntriesAndEventTimes() {
         String name = "He | Ä-12, Δ |";
         long end = 1_786_017_900_000L;
         ScheduleFileCodec.Plan original = new ScheduleFileCodec.Plan(1_786_000_000_000L,
@@ -92,7 +92,8 @@ public class ScheduleFileCodecTest {
                         new ScheduleFileCodec.Entry(MeasurementType.BIG_CAL, null, null, end, name),
                         new ScheduleFileCodec.Entry(MeasurementType.BIG_CAL, null, null),
                         new ScheduleFileCodec.Entry(MeasurementType.SMALL_CAL, null, null, null, "Ne"),
-                        new ScheduleFileCodec.Entry(MeasurementType.SAMPLE, null, null)));
+                        new ScheduleFileCodec.Entry(MeasurementType.SAMPLE, null, null),
+                        new ScheduleFileCodec.Entry(MeasurementType.SAMPLE, 1L, 2L, end, "Süd | 3")));
 
         String encoded = ScheduleFileCodec.encode(original);
         assertTrue(encoded.startsWith("EDITH_PLAN_V3\n"));
@@ -102,6 +103,8 @@ public class ScheduleFileCodecTest {
         assertEquals("", decoded.getEntries().get(1).getCustomName());
         assertEquals("Ne", decoded.getEntries().get(2).getCustomName());
         assertEquals("", decoded.getEntries().get(3).getCustomName());
+        assertEquals("Süd | 3", decoded.getEntries().get(4).getCustomName());
+        assertEquals(Long.valueOf(1), decoded.getEntries().get(4).getOpenEpochMillis());
     }
 
     @Test(expected = IllegalArgumentException.class)

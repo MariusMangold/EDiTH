@@ -47,7 +47,7 @@ application = DispatcherMiddleware(application, {"/edith": edith_sync})
 
 ## Set up each device
 
-In EDiTH 1.5 or later, open **Settings → Sync**, enter the server address, the access code and your name, and tap **Save and test connection**. Then use **Upload** and **Download** at the bottom of the planner.
+In EDiTH 1.5 or later, open **Settings → Sync**, replace the default server address and access code with yours, enter your name, and tap **Save and test connection**. Then use **Upload** and **Download** at the bottom of the planner.
 
 ## Manage plans and codes
 

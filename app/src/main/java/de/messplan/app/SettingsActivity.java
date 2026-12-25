@@ -100,11 +100,15 @@ public class SettingsActivity extends Activity {
             return;
         }
         if (code.isEmpty()) {
+            code = SyncSettings.defaultCode(server);
+        }
+        if (code.isEmpty()) {
             showSyncResult(R.string.sync_missing_code);
             return;
         }
         SyncSettings.save(this, server, code, syncDevice.getText().toString());
         syncServer.setText(server);
+        syncCode.setText(code);
 
         SyncSettings settings = SyncSettings.load(this);
         saveSyncButton.setEnabled(false);

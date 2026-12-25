@@ -291,9 +291,8 @@ public final class ScheduleFileCodec {
             this.turboEpochMillis = turboEpochMillis;
             this.endEpochMillis = endEpochMillis;
             this.customName = normalizeName(customName);
-            if (this.customName.length() > MAX_NAME_LENGTH
-                    || (type == MeasurementType.SAMPLE && !this.customName.isEmpty())) {
-                throw new IllegalArgumentException("Invalid calibration name");
+            if (this.customName.length() > MAX_NAME_LENGTH) {
+                throw new IllegalArgumentException("Entry name is too long");
             }
         }
 

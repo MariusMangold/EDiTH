@@ -62,7 +62,7 @@ import java.util.concurrent.Executors;
 public class MainActivity extends Activity {
     private static final String PREFS_NAME = "measurement_schedule";
     private static final String KEY_QUEUE = "queue";
-    private static final String KEY_CALIBRATION_NAMES = "calibration_names";
+    private static final String KEY_ENTRY_NAMES = "calibration_names"; // Samples had no names before 1.5.1.
     private static final String KEY_OPEN_OVERRIDES = "open_overrides";
     private static final String KEY_TURBO_OVERRIDES = "turbo_overrides";
     private static final String KEY_END_OVERRIDES = "end_overrides";
@@ -88,7 +88,7 @@ public class MainActivity extends Activity {
             DateTimeFormatter.ofPattern("EEE, MMM dd, HH:mm", Locale.ENGLISH);
 
     private final List<MeasurementType> queue = new ArrayList<>();
-    private final List<String> calibrationNames = new ArrayList<>();
+    private final List<String> entryNames = new ArrayList<>();
     private final List<Long> openOverrides = new ArrayList<>();
     private final List<Long> turboOverrides = new ArrayList<>();
     private final List<Long> endOverrides = new ArrayList<>();
@@ -247,7 +247,7 @@ public class MainActivity extends Activity {
             startTime = currentDeviceMinute();
         }
         queue.add(type);
-        calibrationNames.add("");
+        entryNames.add("");
         openOverrides.add(NO_OPEN_OVERRIDE);
         turboOverrides.add(NO_OPEN_OVERRIDE);
         endOverrides.add(NO_OPEN_OVERRIDE);
@@ -432,7 +432,7 @@ public class MainActivity extends Activity {
         );
         String[] choices = new String[entries.size()];
         for (int index = 0; index < entries.size(); index++) {
-            String customName = calibrationNames.get(index);
+            String customName = entryNames.get(index);
             choices[index] = getString(
                     R.string.estimate_entry_choice,
                     index + 1,
@@ -516,7 +516,7 @@ public class MainActivity extends Activity {
                 .setNegativeButton(R.string.cancel, null)
                 .setPositiveButton(R.string.clear, (dialog, which) -> {
                     queue.clear();
-                    calibrationNames.clear();
+                    entryNames.clear();
                     openOverrides.clear();
                     turboOverrides.clear();
                     endOverrides.clear();
@@ -595,7 +595,7 @@ public class MainActivity extends Activity {
                     openEpochMillis,
                     turboEpochMillis,
                     endEpochMillis,
-                    calibrationNames.get(index)
+                    entryNames.get(index)
             ));
         }
         return new ScheduleFileCodec.Plan(
@@ -659,19 +659,19 @@ public class MainActivity extends Activity {
         );
         DurationSettings.apply(this);
 
-        CalibrationNameDialog editor = (CalibrationNameDialog) getFragmentManager()
-                .findFragmentByTag(CalibrationNameDialog.TAG);
+        EntryNameDialog editor = (EntryNameDialog) getFragmentManager()
+                .findFragmentByTag(EntryNameDialog.TAG);
         if (editor != null) {
             editor.dismiss();
         }
         queue.clear();
-        calibrationNames.clear();
+        entryNames.clear();
         openOverrides.clear();
         turboOverrides.clear();
         endOverrides.clear();
         for (ScheduleFileCodec.Entry entry : plan.getEntries()) {
             queue.add(entry.getType());
-            calibrationNames.add(entry.getCustomName());
+            entryNames.add(entry.getCustomName());
             openOverrides.add(entry.getOpenEpochMillis() == null
                     ? NO_OPEN_OVERRIDE
                     : entry.getOpenEpochMillis());
@@ -1060,29 +1060,26 @@ public class MainActivity extends Activity {
         LinearLayout typeArea = new LinearLayout(this);
         typeArea.setOrientation(LinearLayout.VERTICAL);
         String typeName = entry.getType().getDisplayName();
-        String customName = calibrationNames.get(index);
+        String customName = entryNames.get(index);
         String displayName = customName.isEmpty() ? typeName : customName;
-        boolean canRename = entry.getType() != MeasurementType.SAMPLE;
-        TextView typeText = textView(displayName, 13, canRename ? R.color.teal_dark : R.color.ink);
+        TextView typeText = textView(displayName, 13, R.color.teal_dark);
         typeText.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
         typeText.setMaxLines(2);
         typeText.setEllipsize(TextUtils.TruncateAt.END);
         typeArea.addView(typeText);
         String duration = entry.getType().getDurationLabel();
-        String detail = customName.isEmpty() ? duration : getString(R.string.calibration_detail, typeName, duration);
+        String detail = customName.isEmpty() ? duration : getString(R.string.named_entry_detail, typeName, duration);
         TextView durationText = textView(detail, 10, R.color.muted);
         durationText.setPadding(0, dp(2), 0, 0);
         typeArea.addView(durationText);
-        if (canRename) {
-            typeArea.setGravity(Gravity.CENTER_VERTICAL);
-            typeArea.setMinimumHeight(dp(48));
-            TypedValue background = new TypedValue();
-            getTheme().resolveAttribute(android.R.attr.selectableItemBackground, background, true);
-            typeArea.setBackgroundResource(background.resourceId);
-            typeArea.setContentDescription(getString(R.string.rename_entry_description, displayName, detail));
-            typeArea.setFocusable(true);
-            typeArea.setOnClickListener(view -> showCalibrationNameEditor(index));
-        }
+        typeArea.setGravity(Gravity.CENTER_VERTICAL);
+        typeArea.setMinimumHeight(dp(48));
+        TypedValue background = new TypedValue();
+        getTheme().resolveAttribute(android.R.attr.selectableItemBackground, background, true);
+        typeArea.setBackgroundResource(background.resourceId);
+        typeArea.setContentDescription(getString(R.string.rename_entry_description, displayName, detail));
+        typeArea.setFocusable(true);
+        typeArea.setOnClickListener(view -> showEntryNameEditor(index));
         row.addView(typeArea, weightedParams(1.15f));
 
         String turboValue = entry.getTurboSwitch() == null
@@ -1175,34 +1172,34 @@ public class MainActivity extends Activity {
         return new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, weight);
     }
 
-    private void showCalibrationNameEditor(int index) {
-        CalibrationNameDialog dialog = new CalibrationNameDialog();
+    private void showEntryNameEditor(int index) {
+        EntryNameDialog dialog = new EntryNameDialog();
         Bundle arguments = new Bundle();
         arguments.putInt("index", index);
         dialog.setArguments(arguments);
-        dialog.show(getFragmentManager(), CalibrationNameDialog.TAG);
+        dialog.show(getFragmentManager(), EntryNameDialog.TAG);
     }
 
-    public static class CalibrationNameDialog extends DialogFragment {
-        private static final String TAG = "calibrationName";
+    public static class EntryNameDialog extends DialogFragment {
+        private static final String TAG = "entryName";
 
         @Override
         public Dialog onCreateDialog(Bundle savedInstanceState) {
             MainActivity planner = (MainActivity) getActivity();
             int index = getArguments().getInt("index");
-            View fields = planner.getLayoutInflater().inflate(R.layout.calibration_name_editor, null);
-            EditText input = fields.findViewById(R.id.calibrationName);
+            View fields = planner.getLayoutInflater().inflate(R.layout.entry_name_editor, null);
+            EditText input = fields.findViewById(R.id.entryName);
             input.setFilters(new InputFilter[] { new InputFilter.LengthFilter(ScheduleFileCodec.MAX_NAME_LENGTH) });
             input.setHint(planner.queue.get(index).getDisplayName());
-            input.setText(planner.calibrationNames.get(index));
+            input.setText(planner.entryNames.get(index));
             input.selectAll();
             AlertDialog dialog = new AlertDialog.Builder(planner)
-                    .setTitle(R.string.rename_calibration)
+                    .setTitle(R.string.rename_entry)
                     .setView(fields)
                     .setNegativeButton(R.string.cancel, null)
                     .setPositiveButton(R.string.save_name, (ignored, which) -> {
                         String name = ScheduleFileCodec.Entry.normalizeName(input.getText().toString());
-                        planner.calibrationNames.set(index, name);
+                        planner.entryNames.set(index, name);
                         planner.saveState();
                         planner.renderSchedule();
                     }).create();
@@ -1226,22 +1223,20 @@ public class MainActivity extends Activity {
         menu.add(0, 5, 4, R.string.reset_end)
                 .setEnabled(endOverrides.get(index) != NO_OPEN_OVERRIDE);
         menu.add(0, 6, 5, R.string.remove);
-        if (queue.get(index) != MeasurementType.SAMPLE) {
-            menu.add(0, 7, 0, R.string.rename_calibration);
-        }
+        menu.add(0, 7, 0, R.string.rename_entry);
         popup.setOnMenuItemClickListener(item -> {
             if (item.getItemId() == 7) {
-                showCalibrationNameEditor(index);
+                showEntryNameEditor(index);
                 return true;
             } else if (item.getItemId() == 1 && index > 0) {
                 Collections.swap(queue, index, index - 1);
-                Collections.swap(calibrationNames, index, index - 1);
+                Collections.swap(entryNames, index, index - 1);
                 Collections.swap(openOverrides, index, index - 1);
                 Collections.swap(turboOverrides, index, index - 1);
                 Collections.swap(endOverrides, index, index - 1);
             } else if (item.getItemId() == 2 && index < queue.size() - 1) {
                 Collections.swap(queue, index, index + 1);
-                Collections.swap(calibrationNames, index, index + 1);
+                Collections.swap(entryNames, index, index + 1);
                 Collections.swap(openOverrides, index, index + 1);
                 Collections.swap(turboOverrides, index, index + 1);
                 Collections.swap(endOverrides, index, index + 1);
@@ -1253,7 +1248,7 @@ public class MainActivity extends Activity {
                 endOverrides.set(index, NO_OPEN_OVERRIDE);
             } else if (item.getItemId() == 6) {
                 queue.remove(index);
-                calibrationNames.remove(index);
+                entryNames.remove(index);
                 openOverrides.remove(index);
                 turboOverrides.remove(index);
                 endOverrides.remove(index);
@@ -1326,7 +1321,7 @@ public class MainActivity extends Activity {
 
         preferences.edit()
                 .putString(KEY_QUEUE, serializedQueue.toString())
-                .putString(KEY_CALIBRATION_NAMES, String.join("\n", calibrationNames))
+                .putString(KEY_ENTRY_NAMES, String.join("\n", entryNames))
                 .putString(KEY_OPEN_OVERRIDES, serializedOpenOverrides.toString())
                 .putString(KEY_TURBO_OVERRIDES, serializedTurboOverrides.toString())
                 .putString(KEY_END_OVERRIDES, serializedEndOverrides.toString())
@@ -1346,7 +1341,7 @@ public class MainActivity extends Activity {
         }
 
         String serializedQueue = preferences.getString(KEY_QUEUE, "");
-        String[] names = preferences.getString(KEY_CALIBRATION_NAMES, "").split("\n", -1);
+        String[] names = preferences.getString(KEY_ENTRY_NAMES, "").split("\n", -1);
         String serializedOpenOverrides = preferences.getString(KEY_OPEN_OVERRIDES, "");
         String serializedTurboOverrides = preferences.getString(KEY_TURBO_OVERRIDES, "");
         String serializedEndOverrides = preferences.getString(KEY_END_OVERRIDES, "");
@@ -1368,7 +1363,8 @@ public class MainActivity extends Activity {
                     continue;
                 }
                 queue.add(type);
-                calibrationNames.add(type != MeasurementType.SAMPLE && index < names.length ? names[index] : "");
+                // Android indents a stored text that ends in a line break, so an empty last name gains spaces.
+                entryNames.add(index < names.length ? ScheduleFileCodec.Entry.normalizeName(names[index]) : "");
                 openOverrides.add(type == MeasurementType.SAMPLE
                         ? parseOverride(openOverrideValues, index)
                         : NO_OPEN_OVERRIDE);

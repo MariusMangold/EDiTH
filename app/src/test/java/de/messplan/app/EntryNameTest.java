@@ -1,7 +1,6 @@
 package de.messplan.app;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import static org.robolectric.Shadows.shadowOf;
 
@@ -31,7 +30,7 @@ import org.robolectric.shadows.ShadowPopupMenu;
 
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 34)
-public class CalibrationNameTest {
+public class EntryNameTest {
     private ActivityController<MainActivity> controller;
 
     @Before
@@ -49,7 +48,7 @@ public class CalibrationNameTest {
     }
 
     @Test
-    public void renameEitherSizeAndRestoreDefaultWithoutChangingOtherEntriesOrTimes() {
+    public void renameAnyTypeAndRestoreDefaultWithoutChangingOtherEntriesOrTimes() {
         click(R.id.addSmallButton);
         click(R.id.addSmallButton);
         click(R.id.addBigButton);
@@ -63,6 +62,8 @@ public class CalibrationNameTest {
         controller.recreate();
         assertEquals("Neon B", input().getText().toString());
         press(AlertDialog.BUTTON_POSITIVE);
+        edit(3).setText("Probe Kühlwasser 7");
+        press(AlertDialog.BUTTON_POSITIVE);
         controller.recreate();
 
         assertEquals("Helium A", name(0));
@@ -70,7 +71,8 @@ public class CalibrationNameTest {
         assertEquals("Neon B", name(2));
         assertTrue(detail(0).startsWith("Small cal · "));
         assertTrue(detail(2).startsWith("Big cal · "));
-        assertFalse(row(3).getChildAt(0).isClickable());
+        assertEquals("Probe Kühlwasser 7", name(3));
+        assertTrue(detail(3).startsWith("Sample · "));
         assertEquals(originalEnd, endTime(0));
         assertEquals(finalEnd, endTime(3));
 
@@ -82,13 +84,21 @@ public class CalibrationNameTest {
         press(AlertDialog.BUTTON_POSITIVE);
         assertEquals("Small cal", name(0));
         assertEquals("Neon B", name(2));
+        edit(3).setText("");
+        press(AlertDialog.BUTTON_POSITIVE);
+        assertEquals("Sample", name(3));
     }
 
     @Test
-    public void namedCalibrationMovesWithItsRowAndSurvivesSharingClearingAndLoading() {
+    public void namedEntryMovesWithItsRowAndSurvivesSharingClearingAndLoading() {
         click(R.id.addBigButton);
         click(R.id.addSmallButton);
         click(R.id.addBigButton);
+        click(R.id.addMeasurementButton);
+        rowAction(3, R.string.rename_entry);
+        shadowOf(Looper.getMainLooper()).idle();
+        input().setText("Quelle | Süd");
+        press(AlertDialog.BUTTON_POSITIVE);
         String custom = "Δ 7, Kühler | 2";
         edit(0).setText(custom);
         press(AlertDialog.BUTTON_POSITIVE);
@@ -108,8 +118,25 @@ public class CalibrationNameTest {
         controller.newIntent(new Intent(Intent.ACTION_VIEW, exported));
         assertEquals(custom, name(0));
         assertEquals("Big cal", name(1));
+        assertEquals("Quelle | Süd", name(2));
         controller.recreate();
         assertEquals(custom, name(0));
+        assertEquals("Quelle | Süd", name(2));
+    }
+
+    @Test
+    public void unnamedLastEntryKeepsItsDefaultNameAfterARestart() {
+        click(R.id.addBigButton);
+        click(R.id.addMeasurementButton);
+        edit(0).setText("Neon B");
+        press(AlertDialog.BUTTON_POSITIVE);
+        controller.pause().stop().destroy();
+        // What Android reads back from its preferences file for "Neon B\n".
+        RuntimeEnvironment.getApplication().getSharedPreferences("measurement_schedule", Context.MODE_PRIVATE)
+                .edit().putString("calibration_names", "Neon B\n    ").commit();
+        controller = Robolectric.buildActivity(MainActivity.class).setup();
+        assertEquals("Neon B", name(0));
+        assertEquals("Sample", name(1));
     }
 
     private void click(int viewId) {
@@ -142,7 +169,7 @@ public class CalibrationNameTest {
     }
 
     private EditText input() {
-        return ShadowAlertDialog.getLatestAlertDialog().findViewById(R.id.calibrationName);
+        return ShadowAlertDialog.getLatestAlertDialog().findViewById(R.id.entryName);
     }
 
     private void press(int button) {

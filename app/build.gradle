@@ -9,6 +9,9 @@ def edithCertificateSha256 = '742e38b9e17198116fc365ab9228b81e6c83a7b5227fb27034
 // Path to the keystore holding that key, e.g. edithKeystore=C:/Users/me/.android/edith-release.keystore
 // in ~/.gradle/gradle.properties. Never commit the keystore itself.
 def edithKeystore = providers.gradleProperty('edithKeystore')
+// The access code that releases use on the default sync server: edithAccessCode=... in
+// ~/.gradle/gradle.properties. Anybody can read it from the app, but keep it out of this repository.
+def edithAccessCode = providers.gradleProperty('edithAccessCode').getOrElse('').toLowerCase().replaceAll('[^a-z0-9]', '')
 
 android {
     namespace 'de.messplan.app'
@@ -18,11 +21,13 @@ android {
         applicationId 'de.messplan.app'
         minSdk 26
         targetSdk 35
-        versionCode 15
-        versionName '1.5'
+        versionCode 16
+        versionName '1.5.1'
 
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
     }
+
+    buildFeatures.buildConfig = true
 
     testBuildType = providers.gradleProperty('testedBuildType').getOrElse('debug')
     testOptions.unitTests.includeAndroidResources = true
@@ -41,6 +46,10 @@ android {
     }
 
     buildTypes {
+        debug {
+            // Not a real code, so that test builds cannot change the shared plan.
+            buildConfigField 'String', 'SYNC_CODE', '"debugcode"'
+        }
         preview {
             initWith debug
             applicationIdSuffix '.preview'
@@ -48,6 +57,7 @@ android {
             matchingFallbacks = ['debug']
         }
         release {
+            buildConfigField 'String', 'SYNC_CODE', "\"${edithAccessCode}\""
             signingConfig signingConfigs.findByName('edith')
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
@@ -62,6 +72,15 @@ android {
     applicationVariants.all { variant ->
         variant.outputs.all {
             outputFileName = 'EDiTH.apk'
+        }
+    }
+}
+
+// Without the code, everybody would have to type it in again.
+tasks.matching { it.name == 'preReleaseBuild' }.configureEach {
+    doLast {
+        if (edithAccessCode.isEmpty()) {
+            logger.warn('WARNING: edithAccessCode is not set. This release has no default access code for sync.')
         }
     }
 }

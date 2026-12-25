@@ -42,7 +42,7 @@ public class SyncTest {
     private static final long UPLOADED_AT = 1_800_000_000_000L;
     private static final String PLAN = "EDITH_PLAN_V3\nstart_epoch=1799990000000\nmanual_start=true\n"
             + "small_cal_minutes=61\nbig_cal_minutes=62\nsample_minutes=63\n"
-            + "entry=BIG_CAL||||Prüfgas | 5\nentry=SAMPLE||||\n";
+            + "entry=BIG_CAL||||Prüfgas | 5\nentry=SAMPLE||||Quelle Süd\n";
 
     private final MockWebServer server = new MockWebServer();
     private ActivityController<MainActivity> controller;
@@ -126,10 +126,18 @@ public class SyncTest {
 
         press(dialog, AlertDialog.BUTTON_POSITIVE);
         assertEquals(2, entryCount());
-        assertEquals("Prüfgas | 5", context.getSharedPreferences("measurement_schedule", Context.MODE_PRIVATE)
+        assertEquals("Prüfgas | 5\nQuelle Süd", context.getSharedPreferences("measurement_schedule", Context.MODE_PRIVATE)
                 .getString("calibration_names", "").trim());
         assertEquals(62, DurationSettings.getMinutes(context, MeasurementType.BIG_CAL));
-        assertEquals(3, SyncSettings.load(context).version);
+
+        server.takeRequest(5, TimeUnit.SECONDS); // The download.
+        answer(200, new JSONObject().put("version", 4));
+        click(R.id.uploadPlanButton);
+        awaitSync();
+        String uploaded = new JSONObject(server.takeRequest(5, TimeUnit.SECONDS).getBody().readUtf8()).getString("plan");
+        assertTrue("Uploads keep the names", uploaded.endsWith(
+                "entry=BIG_CAL||||Prüfgas | 5\nentry=SAMPLE||||Quelle Süd\n"));
+        assertEquals(4, SyncSettings.load(context).version);
     }
 
     @Test
@@ -163,8 +171,8 @@ public class SyncTest {
     }
 
     @Test
-    public void withoutSettingsSyncOpensThem() {
-        SyncSettings.save(context, "", "", "");
+    public void withoutACodeSyncOpensTheSettings() {
+        SyncSettings.save(context, serverAddress(), "", "");
         click(R.id.downloadPlanButton);
         assertEquals(SettingsActivity.class.getName(),
                 shadowOf(controller.get()).getNextStartedActivity().getComponent().getClassName());
@@ -188,11 +196,45 @@ public class SyncTest {
     public void serverAddressesAndCodesAreNormalized() {
         assertEquals("https://me.pythonanywhere.com", SyncSettings.normalizeServer(" me.pythonanywhere.com/ "));
         assertEquals("https://example.org/edith", SyncSettings.normalizeServer("https://example.org/edith/"));
-        for (String invalid : new String[] {"", "https://", "two words", "ftp://example.org",
+        for (String invalid : new String[] {"https://", "two words", "ftp://example.org",
                 "https://user@example.org", "https://example.org/?a=b"}) {
             assertNull(invalid, SyncSettings.normalizeServer(invalid));
         }
         assertEquals("abcd2345", SyncSettings.normalizeCode(" ABCD-2345 "));
+    }
+
+    @Test
+    public void theDefaultServerCanBeReplacedAndRestored() {
+        context.getSharedPreferences("sync_settings", Context.MODE_PRIVATE).edit().clear().commit();
+        assertEquals("https://edithserver.pythonanywhere.com", SyncSettings.load(context).server);
+        assertEquals(SyncSettings.DEFAULT_CODE, SyncSettings.load(context).code);
+        assertTrue("Sync works without any settings", SyncSettings.load(context).isConfigured());
+        assertEquals("The default is usable as it is", SyncSettings.DEFAULT_SERVER,
+                SyncSettings.normalizeServer(SyncSettings.DEFAULT_SERVER));
+        try (ActivityController<SettingsActivity> settings =
+                     Robolectric.buildActivity(SettingsActivity.class).setup()) {
+            assertEquals(SyncSettings.DEFAULT_SERVER,
+                    ((EditText) settings.get().findViewById(R.id.syncServer)).getText().toString());
+            assertEquals(SyncSettings.DEFAULT_CODE,
+                    ((EditText) settings.get().findViewById(R.id.syncCode)).getText().toString());
+        }
+
+        SyncSettings.save(context, "https://example.org/edith", "", "Anna");
+        assertEquals("The default code is only for the default server", "", SyncSettings.load(context).code);
+        assertFalse(SyncSettings.load(context).isConfigured());
+
+        SyncSettings.save(context, "https://example.org/edith", "abcd2345", "Anna");
+        assertEquals("https://example.org/edith", SyncSettings.load(context).server);
+        assertTrue(SyncSettings.load(context).isConfigured());
+
+        SyncSettings.save(context, SyncSettings.normalizeServer(" "), "abcd2345", "Anna");
+        assertEquals(SyncSettings.DEFAULT_SERVER, SyncSettings.load(context).server);
+        assertEquals("Another code still works on the default server", "abcd2345", SyncSettings.load(context).code);
+
+        SyncSettings.save(context, SyncSettings.DEFAULT_SERVER, SyncSettings.DEFAULT_CODE, "Anna");
+        assertEquals(SyncSettings.DEFAULT_CODE, SyncSettings.load(context).code);
+        assertFalse("A later version can change the default code",
+                context.getSharedPreferences("sync_settings", Context.MODE_PRIVATE).contains("code"));
     }
 
     @Test

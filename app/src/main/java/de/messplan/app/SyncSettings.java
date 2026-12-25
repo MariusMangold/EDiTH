@@ -13,6 +13,11 @@ import java.util.Locale;
 final class SyncSettings {
     static final int MAX_DEVICE_LENGTH = 40;
 
+    /** Used unless another server is entered in Settings. See server/README.md for running one. */
+    static final String DEFAULT_SERVER = "https://edithserver.pythonanywhere.com";
+    /** The access code for the default server, or empty if this build has none. */
+    static final String DEFAULT_CODE = BuildConfig.SYNC_CODE;
+
     private static final String PREFS_NAME = "sync_settings";
     private static final String KEY_SERVER = "server";
     private static final String KEY_CODE = "code";
@@ -29,8 +34,8 @@ final class SyncSettings {
     final long syncedAt;
 
     private SyncSettings(SharedPreferences preferences) {
-        server = preferences.getString(KEY_SERVER, "");
-        code = preferences.getString(KEY_CODE, "");
+        server = preferences.getString(KEY_SERVER, DEFAULT_SERVER);
+        code = preferences.getString(KEY_CODE, defaultCode(server));
         device = preferences.getString(KEY_DEVICE, "");
         version = preferences.getInt(KEY_VERSION, 0);
         syncedAt = preferences.getLong(KEY_SYNCED_AT, 0L);
@@ -41,7 +46,7 @@ final class SyncSettings {
     }
 
     boolean isConfigured() {
-        return !server.isEmpty() && !code.isEmpty();
+        return !code.isEmpty();
     }
 
     /** The name others see for uploads from this device. */
@@ -53,13 +58,28 @@ final class SyncSettings {
     static void save(Context context, String server, String code, String device) {
         SyncSettings current = load(context);
         SharedPreferences.Editor editor = preferences(context).edit()
-                .putString(KEY_SERVER, server)
-                .putString(KEY_CODE, code)
                 .putString(KEY_DEVICE, device.trim());
+        // Defaults are not stored, so that they follow a later EDiTH version that changes them.
+        putUnlessDefault(editor, KEY_SERVER, server, DEFAULT_SERVER);
+        putUnlessDefault(editor, KEY_CODE, code, defaultCode(server));
         if (!current.server.equals(server) || !current.code.equals(code)) {
             editor.remove(KEY_VERSION).remove(KEY_SYNCED_AT);
         }
         editor.apply();
+    }
+
+    /** The code to use on this server if none is entered, or empty. */
+    static String defaultCode(String server) {
+        return server.equals(DEFAULT_SERVER) ? DEFAULT_CODE : "";
+    }
+
+    private static void putUnlessDefault(SharedPreferences.Editor editor, String key, String value,
+                                         String defaultValue) {
+        if (value.equals(defaultValue)) {
+            editor.remove(key);
+        } else {
+            editor.putString(key, value);
+        }
     }
 
     /** Remembers the synced version, unless the settings now point to another plan. */
@@ -73,9 +93,12 @@ final class SyncSettings {
         }
     }
 
-    /** Returns the address as https://host[/path], or null if it cannot be used. */
+    /** Returns the address as https://host[/path], the default server if empty, or null if it cannot be used. */
     static String normalizeServer(String input) {
         String address = input.trim();
+        if (address.isEmpty()) {
+            return DEFAULT_SERVER;
+        }
         if (!address.contains("://")) {
             address = "https://" + address;
         }
